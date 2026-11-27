@@ -33,7 +33,7 @@ function toBox(id,n){const b=Math.min(n,Math.max(0,boxCap()-boxUsed()));if(b>0)b
 /* ── 지층 출입권 ── */
 const layerAvg=i=>{const d=LAYERS[i].drops,t=d.reduce((s,x)=>s+x[1],0);return d.reduce((s,x)=>s+ITEMS[x[0]].p*x[1],0)/t};
 const passBase=i=>BAL.pass.k*layerAvg(i)*Math.pow(BAL.pass.g,i);        // 기본값: 그 지층이 열릴 무렵 몇 분치 수입
-const passMax=()=>BAL.pass.max+10*ul('bulk');                            // 지층마다 가질 수 있는 장수
+const passPer=()=>BAL.pass.per||10,passMax=()=>BAL.pass.max+passPer()*ul('bulk');   // 지층마다 가질 수 있는 장수(기본 + 루카 '큰손 거래처' 단계마다)
 const passDiv=i=>passBase(i)/(BAL.pass.pay*3600);                       // 1장이 1초에 벌어 주는 값(광석으로)
 const PM=i=>S.pm[i]||(S.pm[i]={m:1,a:1,imp:0});   // m: 지금 분위기, a: 마지막 발표로 정해진 기준(소문이 없을 땐 m이 a 쪽으로)
 const passPrice=i=>passBase(i)*PM(i).m*(1+PM(i).imp);

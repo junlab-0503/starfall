@@ -24,7 +24,7 @@ const UPS={
   safe:{n:'월세 금고',ic:()=>'silverbar',max:5,d:l=>`월세 수입 +${Math.round((rentMulAt(l)-1)*100)}%${l<5?` → +${Math.round((rentMulAt(l+1)-1)*100)}%`:''}`},   // v36: 월세 상한이 없어져 용량 대신 수입
   intel:{n:'소문 감정',ic:()=>'cutsapph',lv:()=>S.intel,max:INTEL_MAX,cost:()=>intelCost(S.intel),buy:()=>{S.intel++},d:()=>{const l=S.intel,a=Math.round(intelAcc(l)*100),b=Math.round(intelAcc(l+1)*100);return l?`소문 신뢰도 표시 (적중률 ${a}%)${l<INTEL_MAX?` → ${b}%`:''}`:`아직 소문의 진위를 알 수 없어요 → 적중률 ${b}%`}},
   haggle:{n:'흥정 솜씨',ic:()=>'cutgarnet',max:20,d:l=>`광물 판매가가 +${l}% 올라가요${l<20?` → +${l+1}%`:''}`},
-  bulk:{n:'큰손 거래처',ic:()=>'platbar',max:10,d:l=>`지층마다 출입권을 최대 ${BAL.pass.max+10*l}장까지 보유해요${l<10?` → ${BAL.pass.max+10*(l+1)}장`:''}`}};
+  bulk:{n:'큰손 거래처',ic:()=>'platbar',max:10,d:l=>`지층마다 출입권을 최대 ${BAL.pass.max+passPer()*l}장까지 보유해요${l<10?` → ${BAL.pass.max+passPer()*(l+1)}장`:''}`}};
 // 고르는 칸 순서 = 탑 층이 낮은 순서(무쇠 1층 · 셈 6층 · 핀 10층 · 루카 21층 · 미르 28층)
 const SHOPS=[
   {who:'무쇠',ups:['pick','crit','metal','gem'],lines:["날이 꽤 무뎌졌네? 이리 줘, 금방 손봐 줄게!", "오늘도 바위랑 한바탕 붙고 왔구나? 하하!", "망치는 내가 휘두르고, 바위는 네가 깨고. 우리 제법 잘 맞지?", "좋은 쇠는 손에 쥐어 보면 바로 알아.", "불 지폈다! 오늘은 뭐부터 벼릴까?", "곡괭이 한번 들어 봐. …음, 손 좀 봐야겠는데?"]},
