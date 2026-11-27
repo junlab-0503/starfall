@@ -110,14 +110,16 @@ const LAYERS=[
   {n:'암반층',d:140,hp:25,drops:[['coal',41],['iron',33],['clay',8],['stone',8],['copper',5],['tin',4]],req:{g:1500,items:{bronze:3,tile:2}}},
   {n:'석회 동굴',d:300,hp:45,drops:[['limestone',43],['silver',31],['iron',8],['copper',8],['tin',5],['coal',4]],req:{g:6000,items:{steel:4,gear:2}}},
   {n:'결정층',d:620,hp:80,drops:[['quartz',45],['amethyst',30],['limestone',4],['stone',9],['iron',7],['coal',6]],req:{g:20000,items:{silverbar:3,lime:3}}},
-  {n:'지하 수맥',d:1000,hp:130,drops:[['cobalt',42],['lapis',33],['quartz',8],['coal',8],['limestone',4],['silver',4]],req:{g:60000,items:{resonant:3,glass:4}}},
-  {n:'금맥층',d:1400,hp:210,drops:[['gold',40],['emerald',32],['cobalt',4],['quartz',9],['coal',8],['amethyst',4],['lapis',4]],req:{g:160000,items:{crysteel:3,ultramarine:2}}},
-  {n:'용암층',d:1900,hp:330,drops:[['obsidian',43],['ruby',31],['gold',4],['coal',7],['quartz',6],['limestone',5],['amethyst',4]],req:{g:420000,items:{goldbar:3,cutemerald:2}}},
-  {n:'화산 유리층',d:2800,hp:520,drops:[['platinum',41],['sapphire',32],['obsidian',4],['copper',9],['coal',5],['quartz',5],['gold',4]],req:{g:1.1e6,items:{obsalloy:3,cutruby:2}}},
-  {n:'맨틀 상층',d:4000,hp:800,drops:[['garnet',42],['diamond',31],['platinum',4],['coal',8],['quartz',7],['iron',4],['obsidian',4]],req:{g:2.8e6,items:{platbar:3,cutsapph:2}}},
-  {n:'심연층',d:5400,hp:1250,drops:[['voidstone',43],['abysspearl',31],['garnet',4],['quartz',7],['coal',6],['amethyst',5],['platinum',4]],req:{g:7e6,items:{cutdiamond:2,cutgarnet:2}}},
-  {n:'별의 무덤',d:7500,hp:1900,drops:[['meteoriron',42],['stariron',33],['voidstone',5],['iron',5],['coal',6],['gold',5],['diamond',4]],req:{g:1.8e7,items:{voidalloy:3,moonstone:2}}},
-  {n:'별의 심장',d:9999,hp:3000,drops:[['stardust',45],['starshard',30],['meteoriron',6],['coal',6],['iron',5],['quartz',4],['voidstone',4]],req:{g:4.5e7,items:{starcore:2,starsteel:3}}}
+  // v36: B6부터는 후반 제련에도 계속 쓰는 석탄(코크스 → 금괴 · 은괴 · 백금괴, 강철 → 흑요강 · 별빛강) · 석영(연마 가루 → 보석 세공, 울림 수정) · 철광석을 더 많이.
+  //      고유 광석 비중은 그대로, 후반에 쓸 데 적은 섞임 광석(구리 · 석회석 · 금 등)의 몫을 돌림
+  {n:'지하 수맥',d:1000,hp:130,drops:[['cobalt',42],['lapis',33],['quartz',14],['coal',8],['amethyst',3]],req:{g:60000,items:{resonant:3,glass:4}}},
+  {n:'금맥층',d:1400,hp:210,drops:[['gold',40],['emerald',32],['coal',13],['quartz',12],['cobalt',2],['amethyst',2]],req:{g:160000,items:{crysteel:3,ultramarine:2}}},
+  {n:'용암층',d:1900,hp:330,drops:[['obsidian',43],['ruby',31],['coal',10],['quartz',9],['iron',5],['gold',2]],req:{g:420000,items:{goldbar:3,cutemerald:2}}},
+  {n:'화산 유리층',d:2800,hp:520,drops:[['platinum',41],['sapphire',32],['coal',12],['quartz',11],['obsidian',2],['gold',2]],req:{g:1.1e6,items:{obsalloy:3,cutruby:2}}},
+  {n:'맨틀 상층',d:4000,hp:800,drops:[['garnet',42],['diamond',31],['quartz',13],['coal',8],['iron',3],['platinum',3]],req:{g:2.8e6,items:{platbar:3,cutsapph:2}}},
+  {n:'심연층',d:5400,hp:1250,drops:[['voidstone',43],['abysspearl',31],['quartz',9],['coal',8],['amethyst',5],['platinum',4]],req:{g:7e6,items:{cutdiamond:2,cutgarnet:2}}},
+  {n:'별의 무덤',d:7500,hp:1900,drops:[['meteoriron',42],['stariron',33],['coal',8],['iron',5],['voidstone',5],['gold',4],['quartz',3]],req:{g:1.8e7,items:{voidalloy:3,moonstone:2}}},
+  {n:'별의 심장',d:9999,hp:3000,drops:[['stardust',45],['starshard',30],['coal',8],['iron',5],['voidstone',5],['quartz',4],['diamond',3]],req:{g:4.5e7,items:{starcore:2,starsteel:3}}}
 ];
 // 지층마다 나오는 광석(가중치 합 100): 그 지층 고유 광석 2종이 약 3/4, 위 지층 광석 2~5종이 약 1/4.
 // 위 지층 광석은 이 지층에 있는 동안 개척 · 탑에 많이 필요한 것(재료를 거슬러 올라가 계산) + 바로 위 지층 광석 하나
@@ -206,6 +208,6 @@ const ENDING=[
 const PICK_TIERS=[[1,'녹슨 곡괭이','#8a6a4a','dust'],[6,'철 곡괭이','#b3bdc7','spark'],[12,'강철 곡괭이','#d8e2ea','spark2'],[20,'수정 곡괭이','#c28cf4','trail'],[30,'용암 곡괭이','#ff7a3d','ember'],[42,'별빛 곡괭이','#bfe0f6','star']];
 
 /* 밸런스: 자동 플레이 봇으로 맞춘 값 (applyBal로 적용) */
-let BAL={"hp":[6.954,32.4896,80.883,200.0,740.025,1083.277,1524.302,2063.698,2678.741,3731.52,6171.36,7839.78,9720.49],"unlock":[0.0,2062.5,6215.8,17401.2,91674.1,198511.9,574692.0,1576871.5,3591362.7,9053253.9,19444729.2,41708247.1,74869429.7],"tg":[21958.3,1353.6,5919.4,10791.4,24427.7,69890.9,173653.8,299147.2,608800.4,1075500.4,1417666.4,7189380.8,27949803.7],"tgrow":1.16,"mgrow":1.12,"sky":69882277,"pick":[24.7,1.6],"pickX":[0.01,1.3],"auto":[123.5,2.36],"autoEff":1.05,"furn":[370.5,2.6],"wh":[123.5,2.6],"intel":[741.0,2.2],"rent":4,"box":[247.0,1.6],"pass":{"k":1000,"g":1,"max":50,"pay":40},"ups":{"crit":[494.0,1.7,1.3,10],"metal":[741.0,2.3,1.4,10],"gem":[1111.5,2.3,1.4,10],"box":[185.25,2.2],"refiner":[3705.0,4.5,1.8,5],"night":[1852.5,3.2,1.8,5],"great":[2470.0,3,1.8,5],"qslot":[3087.5,7],"qspeed":[988.0,2.2,1.4,10],"autosell":[6175.0,1],"safe":[4940.0,4],"haggle":[617.5,2,1.4,10],"bulk":[2470.0,3],"vheat":[3705.0,2.6,1.5,10]},"of":[0.5,0.05,1],"drill":[75,1.3]};
+let BAL={"hp":[6.954,32.4896,80.883,200.0,740.025,1083.277,1524.302,2063.698,2678.741,3731.52,6171.36,7839.78,9720.49],"unlock":[0.0,2062.5,6215.8,17401.2,91674.1,198511.9,574692.0,1576871.5,3591362.7,9053253.9,19444729.2,41708247.1,74869429.7],"tg":[21958.3,1353.6,5919.4,10791.4,24427.7,69890.9,173653.8,299147.2,608800.4,1075500.4,1417666.4,7189380.8,27949803.7],"tgrow":1.16,"mgrow":1.12,"sky":69882277,"pick":[24.7,1.6],"pickX":[0.01,1.3],"auto":[123.5,2.36],"autoEff":1.05,"furn":[370.5,2.6],"wh":[123.5,2.6],"intel":[741.0,2.2],"rent":0.5,"box":[247.0,1.6],"pass":{"k":1000,"g":1,"max":50,"pay":40},"ups":{"crit":[494.0,1.7,1.3,10],"metal":[741.0,2.3,1.4,10],"gem":[1111.5,2.3,1.4,10],"box":[185.25,2.2],"refiner":[3705.0,4.5,1.8,5],"night":[1852.5,3.2,1.8,5],"great":[2470.0,3,1.8,5],"qslot":[3087.5,7],"qspeed":[988.0,2.2,1.4,10],"autosell":[6175.0,1],"safe":[4940.0,4],"haggle":[617.5,2,1.4,10],"bulk":[2470.0,3],"vheat":[3705.0,2.6,1.5,10]},"of":[0.5,0.05,1],"drill":[75,1.3]};
 function applyBal(){LAYERS.forEach((L,i)=>{L.hp=BAL.hp[i];if(L.req)L.req.g=BAL.unlock[i]});SECTIONS.forEach((s,i)=>s.g=BAL.tg[i]);SECTIONS[0].g=TUT_FLOOR_G;SKY.g=BAL.sky}
 applyBal();

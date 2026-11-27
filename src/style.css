@@ -536,6 +536,7 @@ img{-webkit-user-drag:none;-webkit-touch-callout:none}
 .cr-mach.pop .cr-slot{transform:scale(1.06)}
 .cr-mach.big .cr-slot{transform:scale(1.1);filter:drop-shadow(0 0 3px rgba(255,226,150,.95))}
 .cr-mach.gone .cr-item{opacity:0;transition:opacity .2s steps(3)}
+.cr-mach.sink .cr-slot{transform:translateY(3%) scale(.94);filter:brightness(.7) saturate(.8)}   /* v36: 실패하면 한 단계 아래 그림으로 가라앉음 */
 .cr-mach.dim .cr-item{opacity:.45;filter:grayscale(.5)}
 .cr-mach.sus .cr-nd{animation:crsus .1s steps(2) infinite}
 @keyframes crsus{50%{transform:translateX(1px)}}
@@ -634,3 +635,6 @@ html[lang="en"] .shopc .plate{font-family:var(--f11);font-size:12px;letter-spaci
 /* v34: 한국어 긴 글은 낱말 중간에서 줄이 바뀌지 않게(“화 / 면을” 방지). 칸보다 긴 낱말만 어쩔 수 없이 나눔 */
 html:lang(ko) :is(#tutT,#storyB,.bubble,.say,.toast){word-break:keep-all;overflow-wrap:anywhere}
 /* v35: 세공품(218px 원본)과 이야기 삽화(지층 960 · 430, 프롤로그 284)는 도트 격자가 딱 떨어지지 않는 그림이라, 줄여 보이는 곳은 부드럽게(auto). 도트 확대(pixelated)는 정수배가 아니면 도트 크기가 들쭉날쭉해 '깨져' 보였음 */
+.rtrust{display:flex;align-items:center;gap:6px;margin:2px 0 6px;font-size:13px}.rtrust .tbar{flex:1;height:8px;background:#000;border:2px solid #3a2a1a;display:block}.rtrust .tbar i{display:block;height:100%;background:var(--lamp)}.rtrust .tbar i.hi{background:#6fd08c}.rtrust .tbar i.lo{background:var(--bad)}.rtrust b{font-weight:400;min-width:3.2em;text-align:right}   /* v36 소문 신뢰도 */
+.irow .acts .px-btn.lk{min-width:44px;width:44px;padding:0;color:var(--dim)}.irow .acts .px-btn.lk.on{color:var(--lamp);border-color:var(--lamp)}.irow .acts .px-btn.lk svg{display:block}   /* v36 일괄 판매 잠금 */
+.irow .acts .px-btn.lk{position:relative}.irow .acts .px-btn.lk::before{content:'';position:absolute;left:0;right:0;top:50%;height:48px;transform:translateY(-50%)}

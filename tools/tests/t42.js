@@ -40,12 +40,12 @@ ok(t3.d==='block'&&t3.bg&&t3.rise&&t3.pos!=='0% 0px',`효과 프레임 재생 �
 ok(!t4.busy&&t4.lv===1&&t4.fx==='none','연출이 끝나면 +1, 효과 숨김, 단추 다시 눌림');
 // 5) 실패: 균열 뒤 사라짐
 await p.evaluate(()=>{window.__R=Math.random;Math.random=()=>.999});await p.click('#crTry');await p.evaluate(()=>{Math.random=window.__R});
-await p.waitForTimeout(2050);const f1=await p.evaluate(()=>({gone:$('crMedal').classList.contains('gone'),fail:$('crMedal').classList.contains('fail'),a:CR().a,snd:__snd.slice(-1)[0]}));
-await p.waitForTimeout(500);ok(f1.gone&&f1.fail&&f1.a===null&&f1.snd==='craft_fail','실패: 실패 소리 · 균열 효과 뒤 세공품이 사라짐(저장은 이미 부서짐)');
+await p.waitForTimeout(2050);const f1=await p.evaluate(()=>({sink:$('crMedal').classList.contains('sink'),fail:$('crMedal').classList.contains('fail'),a:CR().a,snd:__snd.slice(-1)[0]}));
+await p.waitForTimeout(500);ok(f1.sink&&f1.fail&&f1.a&&f1.a.lv===0&&f1.snd==='craft_fail',`(v36) 실패: 실패 소리 · 균열 효과 뒤 깨지지 않고 한 단계 아래로(+1 → +${f1.a&&f1.a.lv})`);
 // 6) 흔들림 · 번쩍임 줄이기: 설정 칸 → 흔들림 · 효과 프레임 없이 결과만, 더 빨리 끝남
 await p.evaluate(()=>{closeSheet();openSheet('set')});await p.waitForTimeout(100);await p.click('#lowFx');
 const lf=await p.evaluate(()=>({on:S.lowFx,saved:JSON.parse(localStorage.getItem(SAVE_KEY)).lowFx}));ok(lf.on===true&&lf.saved===true,'설정 [흔들림 · 번쩍임 줄이기] 켜짐 · 저장');
-await p.evaluate(()=>{closeSheet();S.inv.platbar=5;openSheet('craft');CR().sel='plat';renderCraft()});await p.click('#crMake');await p.waitForTimeout(150);
+await p.evaluate(()=>{closeSheet();CR().a=null;S.inv.platbar=5;openSheet('craft');CR().sel='plat';renderCraft()});await p.click('#crMake');   // v36: 실패해도 세공품이 남으므로 비우고 새로 만듦await p.waitForTimeout(150);
 await p.evaluate(()=>{window.__R=Math.random;Math.random=()=>1e-9;window.__shk=0;const el=document.querySelector('#sheet .sheet-card');new MutationObserver(()=>{if(el.classList.contains('shk'))__shk++}).observe(el,{attributes:true});window.__fxs=0;new MutationObserver(()=>{if($('crFx')&&$('crFx').style.display==='block')__fxs++}).observe($('crBody'),{attributes:true,subtree:true})});
 await p.click('#crTry');await p.evaluate(()=>{Math.random=window.__R});await p.waitForTimeout(1800);
 const lo=await p.evaluate(()=>({busy:CRAFT_BUSY,lv:CR().a&&CR().a.lv,shk:__shk,fxs:__fxs,snd:__snd.slice(-1)[0]}));

@@ -24,12 +24,11 @@ const ps=await p.evaluate(()=>{S.floors=21;refreshBonus();S.gold=1e9;const L=2,P
   const row=[...document.querySelectorAll('#passes .prow')][L].querySelector('.ph').textContent;const shown=(row.match(/수익률 ([+\-]?[\d.]+%|0%)/)||[])[1];
   const q=passQuote(L,50),g0=S.gold;const r=passSell(L,999);const real=retPct(r.gain/r.cost);
   // 소문 발표로 분위기 +50%: 1분 안 / 1분 뒤
-  passBuy(L,10);P.m*=1.5;const qa=passQuote(L,10),ra=qa.gain/qa.cost,lockA=qa.lock;S.clock+=61;const qb=passQuote(L,10),rb=qb.gain/qb.cost;passSell(L,999);P.m=1;
-  return{shown,real,diff:Math.round(S.gold-g0-r.t),even:Math.abs(r.gain),ra,rb,lockA,lockB:qb.lock}});
+  passBuy(L,10);P.m*=1.5;const qa=passQuote(L,10),ra=qa.gain/qa.cost;passSell(L,999);P.m=1;
+  return{shown,real,diff:Math.round(S.gold-g0-r.t),even:Math.abs(r.gain),ra}});
 ok(ps.shown===ps.real,`출입권 50장: 화면 수익률 ${ps.shown} = 실제로 팔았을 때 ${ps.real}`);
 ok(ps.even<1,`산 그 자리에서 팔면 본전 (차이 ${ps.even.toFixed(3)}G)`);
-ok(ps.lockA>50&&ps.ra<=.0101&&ps.ra>0,`산 지 1분 안에 값이 50% 올라도 이익 최대 +1% (${(ps.ra*100).toFixed(2)}%)`);
-ok(ps.lockB===0&&ps.rb>.4,`1분이 지나면 오른 만큼 그대로 (${(ps.rb*100).toFixed(1)}%)`);
+ok(ps.ra>.4,`(v36) 산 바로 뒤 값이 50% 올라도 오른 만큼 그대로 — 발표 직전 한탕 가능 (${(ps.ra*100).toFixed(1)}%)`);
 const toastPct=await p.evaluate(async()=>{const L=3;S.gold=1e9;PM(L).imp=0;passBuy(L,5);S.clock+=61;PM(L).m*=1.2;renderMarket();const row=[...document.querySelectorAll('#passes .prow')][L].querySelector('.ph').textContent;
   document.querySelector(`[data-ps="${L}"]`).click();await new Promise(r=>setTimeout(r,50));const t=[...document.querySelectorAll('.toast')].map(e=>e.textContent).pop()||'';PM(L).m=1;
   return{row:(row.match(/수익률 ([+\-]?[\d.]+%)/)||[])[1],toast:t}});

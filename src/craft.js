@@ -1,15 +1,17 @@
 /* ═════════ 세공 (v25): 떠돌이 세공사 린 ═════════
    B4 석회 동굴을 열면 린이 찾아와 창고 옆에 작업대를 차린다(탑 입주자 13명과는 따로, 탑 · 엔딩에 영향 없음).
-   제련품(은괴 · 금괴 · 백금괴 · 별빛강)을 원하는 만큼 넣어 세공품 하나(+0)를 만들고, +10까지 두드린다. 실패하면 세공품과 재료가 모두 부서진다.
+   제련품(은괴 · 금괴 · 백금괴 · 별빛강)을 원하는 만큼 넣어 세공품 하나(+0)를 만들고, +10까지 두드린다. 실패하면 한 단계 내려간다(v36, +0은 그대로).
    판매가 = 만들 때 정해진 기준 가치(재료 수 × 그때의 개당 판매가) × 지금 단계의 배율. 단계마다 도전의 기대값은 1보다 작다(일반 판매보다 평균 수익이 낮음).
    강화 결과는 연출보다 먼저 정하고 저장한다 → 연출 중에 앱을 꺼도 결과는 그대로.
    그림(tools/craft_art.py): art/craft/ lin · silver|gold|plat|star 0~5(학 · 용 · 호랑이 · 별자리) · machine(세공기) · needle(세공침) · icon(단추)
      · fx_ok|fx_fail|fx_ten(효과 프레임 가로 한 장) → ART.craft_…, 소리 art/sfx/craft_ok|fail|ten.mp3 → SFXD */
 const CRAFT_KINDS=[{k:'silver',n:'은옥',mat:'silverbar'},{k:'gold',n:'금옥',mat:'goldbar'},{k:'plat',n:'백금옥',mat:'platbar'},{k:'star',n:'별빛옥',mat:'starsteel'}];
 const CRAFT_P=[1,.9,.85,.8,.7,.6,.5,.4,.3,.2,.1];            // [목표 단계] 성공 확률 (+0 = 제작 100%)
-const CRAFT_M=[1,1.22,1.57,2.14,3.3,5.9,12.3,29,83,310,2000]; // [단계] 기준 가치 대비 판매 배율
-// (v28) 강화 도전마다 골드: 지금 판매가의 5%. 비용을 빼고도 +1~+5는 한 단계마다 평균 +2~5% 이득(+5까지 가서 팔면 평균 약 +20%),
-//  +6은 본전쯤, +7부터는 평균 손해지만 대박(+10 = 기준 가치 2000배, 끝까지 갈 확률 약 0.015%)
+const CRAFT_M=[1,1.1,1.22,1.37,1.56,1.84,2.3,3.2,5.8,16.5,115]; // [단계] 기준 가치 대비 판매 배율
+// (v36) 실패하면 깨지지 않고 한 단계 내려감 → 계속 두드리면 언젠가 +10에 닿으므로, 예전 배율(+10 = 2000배)이면 무한정 벌 수 있었음(+10까지 가면 평균 1,139배).
+//  확률 · 도전 비용(지금 판매가의 5%)은 그대로 두고 배율을 다시 맞춤: 한 번 두드리면 +1~+6은 평균 +3% 안팎 이득, +7부터는 평균 손해.
+//  가장 잘 고르면(+6~+7에서 판매) 기준 가치의 약 1.31배(예전 1.22배), +9 · +10은 평균 손해인 도전(+10까지 평균 약 1,200번).
+const CRAFT_M_V35=[1,1.22,1.57,2.14,3.3,5.9,12.3,29,83,310,2000];   // 옛 저장의 세공품은 판매가가 그대로가 되게 기준 가치를 맞춰 줌(state.js cleanSave)
 const CRAFT_COST=.05;
 const craftCost=a=>a?Math.max(1,Math.ceil(Math.floor(a.base*CRAFT_M[a.lv])*CRAFT_COST)):0;
 const CRAFT_MAX=10,CRAFT_QMAX=999999;
@@ -17,7 +19,7 @@ const craftStage=l=>l<=1?0:l<=3?1:l<=5?2:l<=7?3:l<=9?4:5;   // 그림 6단계: +
 const craftKind=k=>CRAFT_KINDS.find(x=>x.k===k)||CRAFT_KINDS[0];
 const craftArt=(k,l)=>typeof ART!=='undefined'?ART['craft_'+k+craftStage(l)]||'':'';
 const craftOpen=()=>S.unlocked>=4;                           // B4를 연 적이 있으면(옛 저장 포함)
-const CR=()=>S.craft||(S.craft={a:null,rec:{},met:0,sel:'silver'});
+const CR=()=>S.craft||(S.craft={a:null,rec:{},met:0,sel:'silver',mv:36});
 const craftRec=k=>{const c=CR();return c.rec[k]||(c.rec[k]={made:0,succ:0,fail:0,best:0,bestSale:0,ten:false})};
 const craftPrice=a=>a?Math.floor(a.base*CRAFT_M[a.lv]):0;
 // 투입량: 정수 1 ~ 가진 수(음수 · 소수 · 초과는 안전하게 잘라 냄)
@@ -31,14 +33,14 @@ let CRAFT_BUSY=false;
 const craftP=to=>/*DEV{*/S.dev?1:/*}DEV*/CRAFT_P[to];
 function craftTry(){const c=CR(),a=c.a;if(!a||a.lv>=CRAFT_MAX||CRAFT_BUSY)return null;const cost=craftCost(a);if(S.gold<cost)return null;S.gold-=cost;const to=a.lv+1,ok=Math.random()<craftP(to),r=craftRec(a.k),snap={...a};
   if(ok){a.lv=to;r.succ++;r.best=Math.max(r.best,to);if(to===CRAFT_MAX)r.ten=true}
-  else{r.fail++;c.a=null;log(`${craftKind(snap.k).n} +${to} 강화 실패! 세공품이 깨졌어요.`)}
-  save();return{ok,to,snap,cost}}
+  else{r.fail++;a.lv=Math.max(0,a.lv-1);log(`${craftKind(snap.k).n} +${to} 강화 실패! +${a.lv} 단계로 내려갔어요.`)}   // v36: 깨지지 않고 한 단계 아래로(+0은 그대로)
+  save();return{ok,to,snap,cost,lv:a.lv}}
 function craftSell(){const c=CR(),a=c.a;if(!a||CRAFT_BUSY)return 0;const g=craftPrice(a),r=craftRec(a.k);
   S.gold+=g;S.earned+=g;S.bestSale=Math.max(S.bestSale||0,g);r.bestSale=Math.max(r.bestSale,g);c.a=null;
   log(`세공품 판매 완료: ${craftKind(a.k).n} +${a.lv} → +${big(g)}G`,true);save();return g}
 
 /* ── 화면 ── */
-const LIN={hi:'오늘은 어떤 금속을 다듬어 볼까?',ok1:'좋아, 모양이 꽤 잘 잡히고 있어!',ok2:'오, 이건 생각보다 더 잘 나왔는데?',ok3:'잠깐만… 이런 건 나도 처음 봐. 손이 좀 떨리네.',ten:'와… 이런 작품을 내 손으로 만들다니. 믿기지가 않아!',fail:'아… 결국 깨졌네. 미안해. 다음엔 더 잘해 볼게.',sold:'좋은 거래였어! 다음 작품도 가져와 줘.'};
+const LIN={hi:'오늘은 어떤 금속을 다듬어 볼까?',ok1:'좋아, 모양이 꽤 잘 잡히고 있어!',ok2:'오, 이건 생각보다 더 잘 나왔는데?',ok3:'잠깐만… 이런 건 나도 처음 봐. 손이 좀 떨리네.',ten:'와… 이런 작품을 내 손으로 만들다니. 믿기지가 않아!',fail:'아… 한 단계 미끄러졌네. 그래도 부서지진 않았으니 다시 해 보자!',sold:'좋은 거래였어! 다음 작품도 가져와 줘.'};
 const linOk=l=>l>=10?LIN.ten:l>=7?LIN.ok3:l>=4?LIN.ok2:LIN.ok1;
 let CRQ=1,CRSAY=LIN.hi,CRFX=null;   // 투입량 입력값 · 지금 대사 · 연출 중 상태
 function linSay(t){CRSAY=t;const p=$('crSay');if(p)p.textContent=T(t)}
@@ -63,7 +65,7 @@ function craftShowHtml(a,anim){const K=craftKind(a.k),to=a.lv+1,top=a.lv>=CRAFT_
     <div class="cr-info"><div><b class="cr-nm">${K.n} <b class="cr-lv">+${a.lv}</b></b><span><span class="dim">지금 판매가</span> <b class="gold-t">${big(pr)}G</b></span></div>
       ${top?`<div><span class="small">최대 강화 단계에 도달했어요.</span></div>`:`<div><span class="dim">성공하면 +${to} 단계</span><b class="gold-t">${big(Math.floor(a.base*CRAFT_M[to]))}G</b></div>
       <div><span class="dim">성공 확률</span><b>${Math.round(craftP(to)*100)}%</b></div><div><span class="dim">강화 비용</span><b class="${poor?'bad':''}">${big(cost)}G</b></div>`}</div>
-    ${!top&&craftP(to)<1?'<span class="cr-risk bad">실패하면 세공품이 깨져요</span>':''}${!top&&poor?'<span class="cr-risk r bad">골드가 부족해요.</span>':''}
+    ${!top&&craftP(to)<1?`<span class="cr-risk bad">${a.lv?`실패하면 +${a.lv-1} 단계로 내려가요`:'실패해도 +0 그대로예요'}</span>`:''}${!top&&poor?'<span class="cr-risk r bad">골드가 부족해요.</span>':''}
     <div class="row-btns">${top?'':`<button class="px-btn lamp grow" id="crTry" type="button" ${anim||poor?'disabled':''}>강화 도전</button>`}<button class="px-btn grow" id="crSell" type="button" ${anim?'disabled':''}>지금 판매</button></div>`}
 /* 강화 연출(효과 팩 안내 + v28 긴장 시간). 결과는 이미 저장됨
    긴장: 세공침이 반쯤 내려와 멈춘 채 떨리고, 째깍 소리가 점점 빨라지고, 세공품이 점점 빛남(0.9초 + 단계마다 0.09초: +1 약 1초 · +10 약 1.8초)
@@ -75,7 +77,7 @@ const CFX={ok:{n:13,ms:65,stop:55,shk:2,vib:45},fail:{n:15,ms:65,stop:75,shk:3,v
 const lowFx=()=>!!S.lowFx||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 function shakeView(px){const el=document.querySelector('#sheet .sheet-card');if(!el)return;el.style.setProperty('--shk',px+'px');el.classList.remove('shk');void el.offsetWidth;el.classList.add('shk');setTimeout(()=>el.classList.remove('shk'),300)}
 function craftDoTry(){const r=craftTry();if(!r)return;CRAFT_BUSY=true;CRFX=r;renderCraft();
-  const md=r.ok?(r.to===CRAFT_MAX?'ten':'ok'):'fail',C=CFX[md],low=lowFx(),m=$('crMedal'),fx=$('crFx'),it=$('crItem'),at=(t,f)=>setTimeout(()=>{try{f()}catch(e){}},t),nextArt=()=>{if(r.ok)it.src=craftArt(r.snap.k,r.to)};
+  const md=r.ok?(r.to===CRAFT_MAX?'ten':'ok'):'fail',C=CFX[md],low=lowFx(),m=$('crMedal'),fx=$('crFx'),it=$('crItem'),at=(t,f)=>setTimeout(()=>{try{f()}catch(e){}},t),nextArt=()=>{it.src=craftArt(r.snap.k,r.ok?r.to:r.lv)};
   const pre=900+90*r.to;m.style.setProperty('--pre',pre+'ms');m.style.setProperty('--aim',Math.round(pre*.35)+'ms');
   sfx('click');buzz(12);m.classList.add('aim');if(!low)m.classList.add('sus');
   // 째깍: 간격 240ms → 60ms, 소리도 점점 높게
@@ -83,16 +85,16 @@ function craftDoTry(){const r=craftTry();if(!r)return;CRAFT_BUSY=true;CRFX=r;ren
   at(pre-110,()=>{m.classList.remove('aim','sus');m.classList.add('drop');buzz(20)});   // 내리꽂기
   at(pre,()=>{m.classList.add('hit');sample('craft_'+md);buzz(C.vib);if(!low)shakeView(C.shk)});
   const f0=pre+C.stop;
-  at(f0,()=>{m.classList.remove('hit','drop');m.classList.add('rise',md);m.classList.add('done');if(low){if(r.ok){nextArt();m.classList.add(md==='ten'?'big':'pop')}else m.classList.add('gone');return}
+  at(f0,()=>{m.classList.remove('hit','drop');m.classList.add('rise',md);m.classList.add('done');if(low){nextArt();m.classList.add(r.ok?(md==='ten'?'big':'pop'):'sink');return}
     fx.style.backgroundImage=`url(${ART['craft_fx_'+md]})`;fx.style.backgroundSize=`${C.n*100}% 100%`;fx.style.display='block'});
   if(!low)for(let i=0;i<C.n;i++)at(f0+i*C.ms,()=>{fx.style.backgroundPosition=`${i/(C.n-1)*100}% 0`;
     if(md==='ok'){if(i===4){nextArt();m.classList.add('pop')}if(i===7)m.classList.remove('pop')}
     if(md==='ten'&&i===6){nextArt();m.classList.add('big')}
-    if(md==='fail'&&i===C.n-3)m.classList.add('gone')});
+    if(md==='fail'&&i===C.n-3){nextArt();m.classList.add('sink')}});
   at(f0+(low?520:C.n*C.ms)+120,()=>{fx.style.display='none';CRAFT_BUSY=false;CRFX=null;linSay(r.ok?linOk(r.to):LIN.fail);if(r.ok&&r.to===CRAFT_MAX)toast(`${craftKind(r.snap.k).n} +10!`);renderCraft();renderMineHud()})}
 function openCraft(){if(!craftOpen()){sfx('click');story([{k:'세공',t:'???',b:'4번째 지층에 도착하면 누군가 찾아올지도 몰라요!',extra:`<div class="cr-lockill"><img src="${ART.craft_icon}" alt=""></div>`}]);return}if(!CR().met){linIntro(true);return}openSheet('craft');samplePreload('craft_ok','craft_fail','craft_ten')}
 // 린 첫 등장(한 번만): B4를 열 때 일지 다음에, 옛 저장이면 작업대를 처음 누를 때
-function linIntro(thenOpen){const L=['"여기가 별빛골이야? 광산이 다시 열린다길래 와 봤는데… 생각보다 괜찮은 금속이 많네!"','"난 린이야. 여기저기 돌아다니면서 금속을 세공하고 있지."','"창고 옆에 작업대 하나 놓아도 될까? 평범한 금속도 손을 어떻게 대느냐에 따라 값이 확 달라지거든."','"대신 너무 욕심부리진 마. 계속 두드리다 보면… 어느 순간 와장창 깨질 수도 있으니까!"'];
+function linIntro(thenOpen){const L=['"여기가 별빛골이야? 광산이 다시 열린다길래 와 봤는데… 생각보다 괜찮은 금속이 많네!"','"난 린이야. 여기저기 돌아다니면서 금속을 세공하고 있지."','"창고 옆에 작업대 하나 놓아도 될까? 평범한 금속도 손을 어떻게 대느냐에 따라 값이 확 달라지거든."','"대신 너무 욕심부리진 마. 실패하면 한 단계씩 미끄러지고, 두드릴 때마다 골드도 들거든!"'];
   story(L.map((b,i)=>({k:'떠돌이 세공사',t:'린',b,art:'lin',...(i===L.length-1?{done:()=>{CR().met=1;npcTutQueue('린');save();renderMineHud()},after:()=>{toast('창고 옆에 린이 세공 작업대를 차렸어요.');if(thenOpen)openSheet('craft')}}:{})})))}
 $('crBtn').addEventListener('click',openCraft);
 $('sub-craft').addEventListener('click',e=>{const c=CR();

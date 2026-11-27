@@ -22,7 +22,7 @@ const goShop=i=>()=>S.tab==='equip'?`[data-shop="${i}"]`:'.nb[data-tab="equip"]'
 const NPC_TUT={
   '셈':[{t:'내 가게는 [장비]에 있어. [창고] 칸을 눌러 봐.',sel:goShop(1),done:atShop(1)},
        {t:'[창고 늘리기]로 보관 공간을 늘릴 수 있어. 창고가 꽉 차면 로봇이 캔 건 보관함에 쌓이고, 거기까지 차면 헐값에 팔려 나가니까 조심해.',sel:'[data-up="wh"]',next:true},
-       {t:'[알뜰 정리]를 사 두면 창고가 찼을 때 싼 원석부터 알아서 팔아 줄게. [월세 금고]는 월세를 더 오래 모아 두는 거고. 알아들었지?',sel:'[data-up="autosell"]',next:true}],
+       {t:'[알뜰 정리]를 사 두면 창고가 찼을 때 싼 원석부터 알아서 팔아 줄게. [월세 금고]는 월세를 더 많이 받게 해 주는 거고. 알아들었지?',sel:'[data-up="autosell"]',next:true}],
   '핀':[{t:'제 공방은 [장비]에 있어요! 한번 들러 보세요!',sel:goShop(2),done:atShop(2)},
        {t:'[드릴 로봇]을 강화하면 가만히 있어도 바위를 캐 줘요. 강화할 때마다 드릴 파워가 확 올라가요! 켜 두면 자리를 비운 동안에도 일해요.',sel:'[data-up="auto"]',next:true},
        {t:'로봇이 캔 광석은 먼저 창고로 가요. 창고가 차면 오른쪽 아래 [로봇 보관함]에 쌓이고요! [채굴 보관함]으로 공간을 늘리고, [자동 판매 장치]를 달면 넘치는 광석도 제값에 가깝게 팔 수 있어요.',sel:'[data-up="box"]',next:true}],
@@ -32,10 +32,10 @@ const NPC_TUT={
        {t:'어느 소문을 믿을지 고민되시죠? [장비]에 있는 제 [정보소]에서 [소문 감정]을 강화해 보세요. 처음엔 반반이지만, 나중엔 최대 90%까지 진짜인지 맞힐 수 있거든요.',sel:'.nb[data-tab="equip"]',next:true}],
   '미르':[{t:'…[장비]에서 [용광로]를 선택해 주세요.',sel:goShop(4),done:atShop(4)},
        {t:'[풀무]를 강화하면 제련이 더 잘돼요. [별빛 불씨]는… 대성공 확률을 높여 줘요. 대성공이면 결과물이 두 개 나오고요.',sel:'[data-up="furn"]',next:true},
-       {t:'[별빛 여운]은 황금 광맥이 사라지는 걸 조금 늦춰 줘요. 나타나면… 놓치지 말고 캐 보세요.',sel:'[data-up="vheat"]',next:true}],
+       {t:'[별빛 여운]은 황금 광맥에서 얻는 골드를 늘려 줘요. 나타나면… 놓치지 말고 캐 보세요.',sel:'[data-up="vheat"]',next:true}],
   '린':[{t:'내 작업대는 채굴 화면 아래 [세공]에 있어. 한번 눌러 봐!',sel:()=>S.tab==='mine'?'#crBtn':'.nb[data-tab="mine"]',done:()=>!$('sheet').hidden&&S.sub==='craft'},
        {t:'은괴 · 금괴 · 백금괴 · 별빛강 중에서 재료를 고르고, 개수를 정한 뒤 [제작]을 누르면 돼. 쓴 재료의 값이 세공품 기본값이 되지.',sel:'#crSeg',next:true},
-       {t:'[강화 도전]에 성공하면 값이 확 올라. 대신 실패하면 깨져서 사라진다는 거, 잊지 마! 언제 팔지도 잘 생각하고.',sel:'#crBody',next:true}]};
+       {t:'[강화 도전]에 성공하면 값이 확 올라. 대신 실패하면 한 단계 내려가고, 두드릴 때마다 골드가 들어. 언제 팔지도 잘 생각하고.',sel:'#crBody',next:true}]};
 const NPC_P={'린':{name:'린',art:'lin'}};
 function npcTutQueue(who){if(!NPC_TUT[who]||S.ntDone.includes(who)||S.ntq.includes(who))return;S.ntq.push(who)}
 const ntOn=()=>S.tutDone&&S.ntq.length>0&&$('story').hidden&&$('titleScr').hidden&&$('entry').hidden;

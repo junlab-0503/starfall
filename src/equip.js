@@ -18,10 +18,10 @@ const UPS={
   night:{n:'밤샘 근무',ic:()=>'moonstone',max:10,d:l=>`오프라인 보상이 ${pc(nightAt(l))}% 더 빨리 쌓여요${l<10?` → ${pc(nightAt(l+1))}%`:''}`},
   furn:{n:'풀무',ic:()=>'coke',lv:()=>S.furnace,max:5,cost:()=>furnCost(S.furnace),buy:()=>{S.furnace++},d:()=>`제련 성공률 ${Math.round(successRate()*100)}% · 대성공 확률 ${Math.round(greatRate()*100)}%`},
   great:{n:'별빛 불씨',ic:()=>'stardust',max:10,d:l=>`대성공 확률이 +${l}% 올라가요${l<10?` → +${l+1}%`:''}`},
-  vheat:{n:'별빛 여운',ic:()=>'gold',max:10,d:l=>`황금 광맥이 ${veinSecAt(l)}초 동안 유지돼요${l<10?` → ${veinSecAt(l+1)}초`:''}`},
+  vheat:{n:'별빛 여운',ic:()=>'gold',max:10,d:l=>`황금 광맥에서 얻는 골드 +${Math.round((veinMulAt(l)-1)*100)}%${l<10?` → +${Math.round((veinMulAt(l+1)-1)*100)}%`:''}`},
   wh:{n:'창고 늘리기',ic:()=>'tile',lv:()=>S.wh,cost:()=>whCost(S.wh),buy:()=>{S.wh++},d:()=>`창고 용량 ${big(cap())}칸 → ${big(capOf(S.wh+1))}칸`},
   autosell:{n:'알뜰 정리',ic:()=>'gear',max:1,d:l=>l?'창고가 가득 차면 가장 싼 원석부터 팔아 공간을 확보해요':'창고가 꽉 차도 가장 싼 원석을 팔아 계속 채굴해요'},
-  safe:{n:'월세 금고',ic:()=>'silverbar',max:5,d:l=>`월세를 최대 ${rentCapH(l)}시간분까지 모아 둬요${l<5?` → ${rentCapH(l+1)}시간`:''}`},
+  safe:{n:'월세 금고',ic:()=>'silverbar',max:5,d:l=>`월세 수입 +${Math.round((rentMulAt(l)-1)*100)}%${l<5?` → +${Math.round((rentMulAt(l+1)-1)*100)}%`:''}`},   // v36: 월세 상한이 없어져 용량 대신 수입
   intel:{n:'소문 감정',ic:()=>'cutsapph',lv:()=>S.intel,max:INTEL_MAX,cost:()=>intelCost(S.intel),buy:()=>{S.intel++},d:()=>{const l=S.intel,a=Math.round(intelAcc(l)*100),b=Math.round(intelAcc(l+1)*100);return l?`소문 신뢰도 표시 (적중률 ${a}%)${l<INTEL_MAX?` → ${b}%`:''}`:`아직 소문의 진위를 알 수 없어요 → 적중률 ${b}%`}},
   haggle:{n:'흥정 솜씨',ic:()=>'cutgarnet',max:20,d:l=>`광물 판매가가 +${l}% 올라가요${l<20?` → +${l+1}%`:''}`},
   bulk:{n:'큰손 거래처',ic:()=>'platbar',max:10,d:l=>`지층마다 출입권을 최대 ${BAL.pass.max+10*l}장까지 보유해요${l<10?` → ${BAL.pass.max+10*(l+1)}장`:''}`}};
@@ -54,9 +54,8 @@ const boxCapOf=l=>Math.floor(BAL.box[0]*Math.pow(BAL.box[1],l));
 // 넘친 광석 판매 배율 (자동 판매 장치). v30: 예전엔 10단계 175%라 직접 파는 것(100%)보다 비싸게 팔려 창고를 꽉 채워 두는 게 이득이었음 → BAL.of=[처음, 단계마다, 최대]로 최대 100%
 const ofMul=l=>BAL.of?Math.min(BAL.of[2],BAL.of[0]+BAL.of[1]*l):l<=5?.5+.2*l:1.5+(l-5)*.05;
 const offEff=()=>1+nightAt(ul('night'));      // 자리 비운 보상이 차는 속도(상한은 그대로 '켜 두고 1시간치')
-const rentCapH=l=>offlineH()+4*l;
 // 미르(연금술사)는 '별의 열'을 느끼는 사람 → 황금 광맥을 더 오래 붙잡아 둠(기본 30초, 단계마다 +2초, 10단계 50초)
-const veinSecAt=l=>VEIN_SEC+2*l;
+const veinMulAt=l=>1+.07*l;   // v36 미르 '별빛 여운': 황금 광맥 골드 단계마다 +7%(10단계 +70%, 예전 +2초씩 30 → 50초와 비슷한 몫)
 /* 화면: 가게를 고르면 한쪽에 그 사람이 서서 말하고, 아래에 강화 목록 */
 const THANKS={"무쇠": ["자, 받아! 날이 아주 잘 섰지?", "하하! 이 정도면 바위가 먼저 겁먹겠는데?", "이번 건 정말 잘 나왔어. 나도 마음에 든다!", "손에 쥐어 봐. 전보다 훨씬 편하지?"], "핀": ["짜잔! 어때요, 훨씬 좋아졌죠?", "로봇이 아주 신나서 돌아가는데요!", "이거 정말 잘됐어요! 저도 이렇게 잘 나올 줄은 몰랐어요.", "위이잉—! 들리죠? 제대로 돌아가는 소리예요!"], "미르": ["…불꽃이 한결 고르게 타네요.", "잘 선택하셨어요. …분명 도움이 될 거예요.", "…별빛이 조금 더 또렷해졌어요.", "고마워요. …불꽃도 기분이 좋아 보이네요."], "셈": ["좋아, 장부에 적어 둘게.", "이제 공간이 좀 넉넉해졌겠네.", "계산 끝. 손해 볼 일은 없겠어.", "깔끔하네. 이 정도면 됐어."], "루카": ["거래 성사! 좋은 선택이세요.", "역시 안목이 있으시네요!", "손님 같은 분이 자주 오셔야 장사할 맛이 나죠~", "오늘 거래는 장부에 별표 쳐 둘게요!"]};
 // 사람 · 배경: art/shop (tools/shop_art.py), 고르는 액자: 입주자 초상화(art/portraits) + 가게 이름표. flip = 말풍선 쪽을 보게 뒤집기

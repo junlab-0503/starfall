@@ -4,7 +4,8 @@ function floorCost(f){const i=secOf(f),s=i>=0?SECTIONS[i]:SKY,from=i>=0?s.from:1
   return{gold:Math.round(s.g*Math.pow(BAL.tgrow,k)),mats:s.mats.map(([id,q])=>[id,Math.ceil(q*Math.pow(BAL.mgrow,k))]),sec:i}}
 const canBuild=c=>S.gold>=c.gold&&c.mats.every(([id,q])=>cnt(id)>=q);
 const towerBlocked=()=>S.floors>=99&&!S.ended;
-const rentPerSec=()=>SECTIONS.reduce((s,x)=>s+(S.floors>=x.to?x.g*BAL.rent/3600:0),0);
+// v36: 월세는 방치형 수입 — 상한 없이(켜 둔 동안 · 자리 비운 동안 모두 실제 시간만큼) 쌓이는 대신 시간당 값은 낮춤(BAL.rent). 셈의 '월세 금고'는 단계마다 +10%
+const rentMulAt=l=>1+.1*l,rentPerSec=()=>SECTIONS.reduce((s,x)=>s+(S.floors>=x.to?x.g*BAL.rent/3600:0),0)*rentMulAt(ul('safe'));
 // 새 입주자가 들어오면 역할 · 한마디 · 입주 효과 카드 한 장. 가게나 새 기능을 여는 사람은 이어서 그 사람이 말풍선으로 직접 짧게 알려 준다(tut.js NPC_TUT)
 // v30: 예전엔 그 사이에 '새로 열렸어요' 카드(TENANT_INTRO)가 한 장 더 있어 같은 소개 · 설명이 세 번 반복됐음 → 뺌
 function buildFloor(quiet){if(towerBlocked())return false;const f=S.floors+1,c=floorCost(f);if(!canBuild(c))return false;

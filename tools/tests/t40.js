@@ -57,9 +57,10 @@ await p.click('#crSell');await p.waitForTimeout(80);await p.click('#crSellGo');a
 const af=await p.evaluate(()=>({g:S.gold,a:S.craft.a,bs:S.craft.rec.silver.bestSale,say:$('crSay').textContent}));
 ok(Math.abs(af.g-pr.g-pr.p)<1&&af.a===null&&af.bs===pr.p&&/좋은 거래/.test(af.say),`판매 → 골드 +${pr.p}, 세공품 사라짐, 최고 판매 기록, 대사`);
 await p.evaluate(()=>{$('crSellGo')&&$('crSellGo').click()});ok(await p.evaluate(g=>Math.abs(S.gold-g)<1,af.g),'판매 단추를 또 눌러도 두 번 지급 안 됨');
-// 실패: 부서짐 · 재료 반환 없음
-await p.evaluate(()=>{S.gold=1e12;S.inv.goldbar=10;S.craft.sel='gold';craftMake('gold',10);Math.random=()=>0.999;CRAFT_BUSY=false;craftTry()});
-ok(await p.evaluate(()=>S.craft.a===null&&cnt('goldbar')===0&&S.craft.rec.gold.fail===1),'실패 → 세공품 · 재료 모두 사라짐(반환 없음)');
+// v36 실패: 깨지지 않고 한 단계 아래(+0은 그대로), 재료는 세공품 안에 그대로
+const fl=await p.evaluate(()=>{S.gold=1e12;S.inv.goldbar=10;S.craft.sel='gold';craftMake('gold',10);Math.random=()=>0.999;CRAFT_BUSY=false;const r0=craftTry();const l0=S.craft.a.lv;S.craft.a.lv=5;CRAFT_BUSY=false;const r1=craftTry();return{l0,l1:S.craft.a.lv,lv:r1.lv,n:S.craft.a.n,bar:cnt('goldbar'),fail:S.craft.rec.gold.fail}});
+ok(fl.l0===0&&fl.l1===4&&fl.lv===4&&fl.n===10&&fl.bar===0&&fl.fail===2,`(v36) 실패 → 깨지지 않고 한 단계 아래(+0 → +${fl.l0}, +5 → +${fl.l1}) · 세공품 그대로`);
+await p.evaluate(()=>{S.craft.a=null});
 // 확률 확인(실제 난수)
 const st=await p.evaluate(()=>{Math.random=window.__R0;S.gold=1e12;let s=0;const N=20000;for(let i=0;i<N;i++){S.craft.a={k:'silver',n:1,base:1,lv:0,t:0};CRAFT_BUSY=false;if(craftTry().ok)s++}S.craft.a=null;return s/N});
 ok(Math.abs(st-.9)<.01,`+1 성공률 실제 ${(st*100).toFixed(1)}% (표기 90%)`);

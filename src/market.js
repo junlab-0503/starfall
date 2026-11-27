@@ -6,7 +6,18 @@
         추리 단서: 출처의 적중 기록, 다른 사람의 같은 말(진짜일수록 잦음, 1분에 18% 대 4.5%), 그 지층을 캘 때 나오는 흔적, 값의 미리 움직임, 정보원 감정 */
 const sellBon=id=>BON.sell*((BON.dem&&BON.dem[ITEMS[id].s])||1);
 function bid(id){return ITEMS[id].p*sellBon(id)}
-function ask(id){return bid(id)*(1+.3*BON.spread)}
+function ask(id){return bid(id)*Math.max(1+.3*BON.spread,ASKF[id]||0)}
+/* v36: 장터에서 재료를 사서 제련해 팔면 이득이 나던 것(예: 백금 광석 + 코크스 → 백금괴, 후반엔 27가지 모두 · 최대 +263%) 막기.
+   살 때 값에 '바닥'을 둔다: 어떤 레시피든 재료를 가장 싸게 구하는 길(장터에서 사기 또는 그 재료를 직접 제련)로 모아도
+   (가장 좋은 제련 기대 개수 1.23 = 성공 97% + 대성공 26% × 결과물 판매가 × 분야 보너스 차이(건축 재료 외 1.1) × 여유 1.02) 이상이 들게, 모자란 레시피는 덜 두루 쓰이는 쪽 재료(같으면 비싼 쪽, 만들어지는 재료면 그 맨 아래 재료) 값을 올린다.
+   팔 때 값(bid)은 그대로 → 직접 캔 재료로 제련하는 이득은 예전 그대로. 사는 값만 오른 재료가 생김 */
+const ASKF=(()=>{const F={},E=1.23,BASE=1.21,need=r=>1.02*E*(ITEMS[r.out].s==='build'?1:1.1)*ITEMS[r.out].p,made={},U={},KEEP={};RECIPES.forEach(r=>{(made[r.out]=made[r.out]||[]).push(r);U[r.a]=(U[r.a]||0)+1;U[r.b]=(U[r.b]||0)+1});
+  SECTIONS.forEach(s=>s.mats.forEach(([id])=>KEEP[id]=1));LAYERS.forEach(L=>{if(L.req)for(const id in L.req.items)KEEP[id]=1});   // 탑 · 개척 재료는 되도록 그대로(모자란 재료 사기가 비싸지지 않게)
+  for(const id in ITEMS)F[id]=BASE;
+  const cost=(x,d=0)=>{let c=ITEMS[x].p*F[x],via=null;if(d<6)for(const r of made[x]||[]){const k=(cost(r.a,d+1).c+cost(r.b,d+1).c)/E;if(k<c){c=k;via=r}}return{c,via}};
+  const raise=(x,k,d=0)=>{const{via}=cost(x);if(via&&d<6){raise(via.a,k,d+1);raise(via.b,k,d+1)}else F[x]*=k};
+  for(let it=0;it<60;it++){let bad=0;for(const r of RECIPES){const have=cost(r.a).c+cost(r.b).c,want=need(r);if(have<want*.999){bad++;const ca=cost(r.a).c,cb=cost(r.b).c,x=!!KEEP[r.a]!==!!KEEP[r.b]?(KEEP[r.a]?r.b:r.a):U[r.a]!==U[r.b]?(U[r.a]<U[r.b]?r.a:r.b):(ca>=cb?r.a:r.b),cx=x===r.a?ca:cb;raise(x,(cx+want-have)/cx)}}if(!bad)break}   // 모자란 만큼은 그 레시피에만 쓰이는 재료(보석 원석 등)에 먼저 → 석탄 · 석영 · 연마 가루처럼 두루 쓰는 재료는 되도록 그대로
+  for(const id in F)if(F[id]<=BASE*1.0001)delete F[id];return F})();
 function quote(id,n,dir){return n*(dir>0?ask(id):bid(id))}
 function sell(id,n){n=Math.min(n,cnt(id));if(n<=0)return 0;const t=bid(id)*n;add(id,-n);S.gold+=t;S.earned+=t;S.bestSale=Math.max(S.bestSale,t);return t}
 function buy(id,n){const c=ask(id),k=Math.max(0,Math.min(n,Math.floor(S.gold/c),space()));if(k){S.gold-=c*k;add(id,k)}return{k,t:c*k}}
@@ -29,15 +40,13 @@ const passPrice=i=>passBase(i)*PM(i).m*(1+PM(i).imp);
 const passHeld=i=>(S.pass[i]&&S.pass[i].n)||0;
 // 사고팔기: 한 장 살 때마다 값이 0.1%씩 밀리고(시간이 지나면 풀림), 팔 때는 밀린 만큼 먼저 되돌리고 값을 매긴다
 //  → 산 그 자리에서 되팔면 정확히 본전(값이 밀린 덕에 생기는 무위험 수익 없음)
-// 매크로 막기: 그 지층 출입권을 마지막으로 산 뒤 1분 동안은 산 때보다 오른 분위기(시세)를 +1%까지만 쳐 준다 → 이익은 최대 약 +1%(내린 값 · 손해는 그대로)
-const PASS_LOCK=60,PASS_LOCK_MAX=.01;
-const passLock=i=>{const h=S.pass[i];return h&&h.bt!=null?Math.max(0,PASS_LOCK-(S.clock-h.bt)):0};
+// (v36) 구매 직후 1분 동안 이익을 +1%로 묶던 잠금은 뺌: 소문 발표 직전에 사서 한탕 노리는 것도 출입권의 재미(사용자 요청)
 function passBuy(i,n){const P=PM(i);n=Math.min(n,passMax()-passHeld(i));let k=0,t=0;while(k<n){const c=passPrice(i);if(S.gold<c)break;S.gold-=c;t+=c;P.imp+=.001;k++}
-  if(k){const h=S.pass[i]||(S.pass[i]={n:0,c:0});h.n+=k;h.c+=t;h.bt=S.clock;h.bm=P.m}return{k,t}}
+  if(k){const h=S.pass[i]||(S.pass[i]={n:0,c:0});h.n+=k;h.c+=t}return{k,t}}
 // 판매 견적: 실제로 팔 때와 똑같은 계산 → 화면의 수익률 = 팔았을 때 수익률
-function passQuote(i,n){const P=PM(i),h=S.pass[i];if(!h||!h.n)return{k:0,t:0,gain:0,cost:0,lock:0};n=Math.min(n,h.n);
-  const lock=passLock(i),m=lock>0?Math.min(P.m,(h.bm??P.m)*(1+PASS_LOCK_MAX)):P.m,v=passBase(i)*m;let t=0,imp=P.imp;for(let k=0;k<n;k++){imp-=.001;t+=v*(1+imp)}
-  const cost=h.c/h.n*n;return{k:n,t,gain:t-cost,cost,lock}}
+function passQuote(i,n){const P=PM(i),h=S.pass[i];if(!h||!h.n)return{k:0,t:0,gain:0,cost:0};n=Math.min(n,h.n);
+  const v=passBase(i)*P.m;let t=0,imp=P.imp;for(let k=0;k<n;k++){imp-=.001;t+=v*(1+imp)}
+  const cost=h.c/h.n*n;return{k:n,t,gain:t-cost,cost}}
 function passSell(i,n){const q=passQuote(i,n);if(!q.k)return q;const h=S.pass[i];PM(i).imp-=.001*q.k;
   S.gold+=q.t;S.earned+=q.t;h.c-=q.cost;h.n-=q.k;if(!h.n)delete S.pass[i];return q}
 const passValue=()=>Object.keys(S.pass||{}).reduce((s,i)=>s+passQuote(+i,passHeld(i)).t,0);   // 지금 다 팔면 받는 값
@@ -56,17 +65,30 @@ const short=id=>ITEMS[id].n.replace(/ (원석|광석)$/,'');
 const RUM_SIZE=[{p:.4,up:[.1,.2],dn:[.06,.1]},{p:.42,up:[.28,.5],dn:[.1,.18]},{p:.18,up:[.63,1.05],dn:[.2,.27]}];   // v26: 등락폭 30% 줄임(출입권 수익이 너무 커서)
 // 그 지층의 가장 귀한 고유 광석(소문 · 단서에 씀)
 const layerGem=L=>RAW.filter(id=>ITEMS[id].L===L+1).sort((a,b)=>ITEMS[b].p-ITEMS[a].p)[0];
+// v36: 소문 21가지(좋은 소식 크기마다 4 · 나쁜 소식 크기마다 3). 말끝(대요 · 다는구먼 …)이 붙으므로 모두 받침 있는 글자로 끝남
 function rumorText(r){const L=LAYERS[r.L],top=short(layerGem(r.L)),pre=`B${r.L+1} ${L.n}`;
-  if(!r.good)return[`${pre} 갱도에 물이 차오르고 있`,`${pre} 광맥이 바닥나 가고 있`,`${pre} 천장이 약해져 조사단이 막을지도 모른`][r.v%3];
-  return[[`${pre} 쪽 광맥이 조금 넓어졌`,`${pre}에서 ${top} 부스러기가 늘었`],[`${pre}에서 새 ${top} 줄기가 나왔`,`${pre} 아래에 숨은 갱도가 있`],[`${pre} 깊은 곳에 ${top} 대광맥이 잠들어 있`,`${pre}에서 전설의 ${top} 무더기가 나왔`]][r.size][r.v%2]}
+  if(!r.good)return[[`${pre} 갱도에 물이 차오르고 있`,`${pre} 갱도 입구에 낙석이 쌓였`,`${pre} 일꾼들 사이에 감기가 돌고 있`],
+    [`${pre} 광맥이 바닥나 가고 있`,`${pre}에서 나오는 ${top} 품질이 떨어졌`,`${pre} 갱도에 유독 가스가 새고 있`],
+    [`${pre} 천장이 약해져 조사단이 막을 수도 있`,`${pre}에 큰 지진이 날 거라는 예언이 나왔`,`${pre} 광산을 왕실이 몰수할 수도 있`]][r.size][r.v%3];
+  return[[`${pre} 쪽 광맥이 조금 넓어졌`,`${pre}에서 ${top} 부스러기가 늘었`,`${pre} 갱도에 새 버팀목이 들어가 작업이 빨라졌`,`${pre}에서 캐 온 ${top}의 빛깔이 유난히 좋`],
+    [`${pre}에서 새 ${top} 줄기가 나왔`,`${pre} 아래에 숨은 갱도가 있`,`상단들이 ${pre} 출입권을 사들이고 있`,`${pre}에서 쓰던 옛 지도가 발견됐`],
+    [`${pre} 깊은 곳에 ${top} 대광맥이 잠들어 있`,`${pre}에서 전설의 ${top} 무더기가 나왔`,`왕실 조사단이 ${pre} 개발을 서두르기로 했`,`${pre}에서 별빛이 새어 나오는 동굴이 열렸`]][r.size][r.v%4]}
 const rumorSay=r=>{const E=SOURCES[r.src].end;return rumorText(r)+E[r.v%E.length]};
 function newRumor(){if(S.unlocked<1)return;const w=[];for(let i=0;i<S.unlocked;i++)if(!S.rum.some(r=>r.L===i))w.push([i,Math.pow(i+1,2)]);if(!w.length)return;
   let x=Math.random()*w.reduce((s,a)=>s+a[1],0),L=w[0][0];for(const[i,v]of w){if((x-=v)<0){L=i;break}}
   let u=Math.random(),size=0;for(let k=0;k<3;k++){if((u-=RUM_SIZE[k].p)<0){size=k;break}}
   const src=SRC_N[Math.random()*SRC_N.length|0],good=Math.random()<clamp(.37-.35*Math.log(PM(L).a||1),.12,.9),truth=Math.random()<SOURCES[src].rel,R=RUM_SIZE[size],rnd=a=>a[0]+Math.random()*(a[1]-a[0]);
-  const r={id:(S.rumN=(S.rumN||0)+1),L,size,good,truth,src,v:Math.random()*6|0,t:0,dur:360+Math.random()*120,echo:[],clue:0,up:rnd(R.up),dn:rnd(R.dn),m0:PM(L).m};
-  const acc=intelAcc(S.intel);r.hint=acc?(Math.random()<acc?r.truth:!r.truth):null;
+  const r={id:(S.rumN=(S.rumN||0)+1),L,size,good,truth,src,v:Math.random()*12|0,t:0,dur:360+Math.random()*120,echo:[],clue:0,up:rnd(R.up),dn:rnd(R.dn),m0:PM(L).m};
+  const acc=intelAcc(S.intel);r.hint=acc?(Math.random()<acc?r.truth:!r.truth):null;r.acc=acc;
   S.rum.push(r);log(`새 소문: ${r.src} "${rumorSay(r)}"`,true);const nd=$('newsDot');if(nd&&S.tab!=='market')nd.hidden=false}
+// v36 소문 신뢰도: 지금까지 보이는 단서로 '사실일 확률'을 계산해 그대로 보여 줌(게임이 쓰는 확률 그대로 · 베이즈)
+//  출처 평판(사람마다 정해진 적중률) → 같은 말(진짜면 1분에 18%, 가짜면 4.5% · 시간이 지나도 없으면 조금 내려감) → 채굴 단서(바위 하나에 3% 대 0.75%) → 루카 감정(적중률만큼)
+function rumorTrust(r){const rel=(SOURCES[r.src]||{rel:.5}).rel,lg=Math.log;let lo=lg(rel/(1-rel));
+  lo+=r.echo.length*lg(.18/.045)-(.18-.045)*r.t/60;
+  const c=r.clue||0,b=Math.max(c,r.brk||0);lo+=c*lg(.03/.0075)+(b-c)*lg(.97/.9925);
+  if(r.hint!=null){const a=clamp(r.acc||intelAcc(S.intel)||.5,.5,.99);lo+=(r.hint?1:-1)*lg(a/(1-a))}
+  return 1/(1+Math.exp(-clamp(lo,-12,12)))}
+const trustLabel=p=>p>=.8?'매우 높음':p>=.6?'높음':p>=.4?'반반':p>=.2?'낮음':'매우 낮음';
 // 진짜·가짜일 때 발표 순간의 값 변화(분위기 배율)
 const rumMove=r=>r.good?(r.truth?1+r.up:1-r.dn*.5):(r.truth?1-r.dn*1.1:1+r.dn*.4);
 function rumorTick(dt){S.rum.forEach(r=>{r.t+=dt;const f=Math.min(1,r.t/r.dur),P=PM(r.L);
@@ -90,11 +112,11 @@ function tickMarket(dt,offline){S.clock+=dt;S.day+=dt/DAY;
   rumorTick(dt);
   if(!offline){S.rumT=(S.rumT??300)-dt;if(S.rumT<=0){if(S.rum.length<2&&tenantIn('루카'))newRumor();S.rumT=540+Math.random()*120}passDividend(dt)}}
 
-// 앱을 꺼 둔 동안: 소문 발표는 진행되고, 월세 · 드릴 로봇(스위치가 켜져 있을 때만) · 출입권 수입은 '켜 두고 1시간'치까지만
-function catchUp(sec){sec=Math.min(sec,16*3600);if(sec<180)return null;   // 3분 이상 비웠을 때부터
+// 앱을 꺼 둔 동안: 소문 발표는 진행되고, 드릴 로봇(스위치가 켜져 있을 때만) · 출입권 수입은 '켜 두고 1시간'치까지만. 월세는 비운 시간 그대로 상한 없이(v36)
+function catchUp(sec){const away=sec;sec=Math.min(sec,16*3600);if(sec<180)return null;   // 3분 이상 비웠을 때부터
   const steps=Math.min(2000,Math.floor(sec/5)),st=sec/steps;for(let i=0;i<steps;i++)tickMarket(st,true);
   const E=offEquiv(sec),full=sec*offEff()/OFF_FILL>=offCapH()*3600; // E: 켜 두고 플레이한 것으로 치는 초
-  const capR=rentPerSec()*rentCapH(ul('safe'))*3600,rent=Math.max(0,Math.min(rentPerSec()*E,capR-S.rentAcc));S.rentAcc+=rent;
+  const rent=Math.max(0,rentPerSec()*away);S.rentAcc+=rent;
   const box0={...(S.box||{})},ofG0=S.ofG||0,ofN0=S.ofN||0;
   // 드릴 로봇: 스위치가 켜져 있을 때만(켜 둔 동안과 같은 규칙). 꺼 두면 자리를 비운 동안에도 쉰다
   const drill=S.auto>0&&S.autoOn;if(drill){const all=splitDrops(Math.floor(playRate()*E));for(const id in all)toBox(id,all[id])}

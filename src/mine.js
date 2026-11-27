@@ -63,7 +63,7 @@ function doTap(){
 }
 // 알뜰 정리(셈): 창고가 가득 차면 가장 싼 원석을 팔아 자리를 만든다
 let autoSellT=0;
-function autoSellRoom(){const ids=ORDER.filter(id=>cnt(id)>0&&ITEMS[id].L).sort((a,b)=>bid(a)-bid(b));if(!ids.length)return false;const id=ids[0],k=Math.min(cnt(id),Math.max(1,Math.ceil(cap()*.05)));
+function autoSellRoom(){const ids=ORDER.filter(id=>cnt(id)>0&&ITEMS[id].L&&!isLocked(id)).sort((a,b)=>bid(a)-bid(b));if(!ids.length)return false;const id=ids[0],k=Math.min(cnt(id),Math.max(1,Math.ceil(cap()*.05)));
   const t=sell(id,k);if(!t)return false;if(performance.now()-autoSellT>4000){autoSellT=performance.now();log(`셈이 ${ITEMS[id].n} ${k}개를 판매해 창고 공간을 만들었어요: +${big(t)}G`)}invDirty=true;return space()>0}
 function applyDmg(d,auto){
   S.hp-=d;const w=charW(),wx=faceWX()+1,wy=w.y-14;
@@ -227,7 +227,8 @@ function setLayer(i){if(i>=S.unlocked)return;S.layer=i;S.hp=layerHp(i);S.next=ro
 /* 황금 광맥: 어느 탭에 있든 다음 광맥까지의 시간이 흐르고(8~14분, 노을이 입주하면 30% 짧게), 나타나면 30초 동안 탭 · 자동 드릴이 골드를 직접 캐냄.
    다른 탭에 있을 때 나타나면 작은 알림 띠(누르면 채굴 화면으로). 골드는 채굴 화면에서 캘 때만 나옴.
    이야기 창 · 시작 화면 · 입구 장면이 떠 있거나 앱이 뒤로 간 동안엔 멈춤 (한 번에 켜 두고 4분치를 탭 40번에 나눠, 최대 6분치) */
-const VEIN_SEC=30,veinSec=()=>VEIN_SEC+2*ul('vheat');   // 미르의 '별빛 여운'만큼 더 오래
+const VEIN_SEC=30,veinSec=()=>VEIN_SEC;   // v36: 시간은 30초 고정(미르의 '별빛 여운'은 시간 대신 골드를 늘림 → veinMul)
+const veinMul=()=>veinMulAt(ul('vheat'));
 // 황금 광맥 골드: 탭 1번 = pot×tap, 드릴 0.25초마다 pot×drill (pot = 지금 채굴 수입 4분치). v24: 둘 다 절반(1/40 → 1/80, 1/400 → 1/800)
 const VEIN_K={tap:1/80,drill:1/800};
 const veinClock=()=>!document.hidden&&$('story').hidden&&$('titleScr').hidden&&$('entry').hidden;
@@ -240,7 +241,7 @@ function startVein(){const pot=Math.max(100,Math.round(playIncome()*240));S.vein
 // 알림 띠: 황금 광맥이 떠 있는데 다른 탭을 보고 있을 때만
 function veinPop(){const el=$('veinPop'),on=!!S.vein&&S.tab!=='mine';if(el.hidden===on){el.hidden=!on}if(on)$('veinPopT').textContent=`${Math.max(0,Math.ceil(S.vein.left))}초`}
 function endVein(){const g=S.vein?S.vein.got:0;S.vein=null;veinPop();if(g>0)log(`황금 광맥이 사라졌어요. 이번에 얻은 골드: +${big(g)}G`,true);renderMineHud()}
-function veinGold(k,tap){if(!veinOn())return;const v=S.vein,amt=Math.max(1,Math.round(v.pot*k));   // 상한 없음: 캐는 만큼 골드(예전엔 한 번에 pot×1.5까지라 그 뒤엔 탭 · 드릴 모두 0)
+function veinGold(k,tap){if(!veinOn())return;const v=S.vein,amt=Math.max(1,Math.round(v.pot*k*veinMul()));   // 상한 없음: 캐는 만큼 골드(예전엔 한 번에 pot×1.5까지라 그 뒤엔 탭 · 드릴 모두 0)
   v.got+=amt;S.gold+=amt;S.earned+=amt;MR_ACC+=amt;
   if(!tap){A.vAuto=(A.vAuto||0)+amt;if(gtime()-(A.vAutoT||0)>1000){A.vAutoT=gtime();const ex=FLOATS.find(f=>f.id==='$d'&&f.life>.3);if(ex)ex.add=A.vAuto;floatText(`드릴 채굴 보상 +${big(A.vAuto)}G`,'#ffd23f','$d');const f0=FLOATS[0];if(f0&&f0.id==='$d'&&!ex)f0.n=A.vAuto;A.vAuto=0}}   // 드릴 몫은 한 줄에 쌓여 보임(탭 표시에 밀려 사라지지 않게)
   if(tap){const ex=FLOATS.find(f=>f.id==='$g'&&f.life>.3);if(ex)ex.add=amt;floatText(`+${big(amt)}G`,'#ffd23f','$g');const f0=FLOATS[0];if(f0&&f0.id==='$g'&&!ex)f0.n=amt;sfx('coin');const w=charW();for(let i=0;i<5;i++)PARTS.push({x:w.x-12,y:w.y-16,vx:-20+Math.random()*40,vy:-50-Math.random()*30,life:.6,c:'#ffd23f',sz:1,star:Math.random()<.5})}}

@@ -17,7 +17,7 @@ const R=await p.evaluate(()=>{const snap=JSON.stringify(S),val=r=>{let v=r.rent+
   S=JSON.parse(snap);refreshBonus();const short=catchUp(179);
   S=JSON.parse(snap);refreshBonus();return{online,drillOn,oneRent:one.rent,oneN,oneV:val(one),rent,n,v,nulls,short}});
 ok(R.short===null,'3분이 안 되게 비우면 보상 없음');
-ok(R.nulls===0&&R.rent<=R.online/8*1.001+1&&R.n<=R.drillOn/8*1.01+2,`3분마다 껐다 켜기(60번): 월세 ${Math.round(R.rent)} ≤ 켜 둔 월세의 1/8 ${Math.round(R.online/8)}, 광석 ${R.n} ≤ 켜 두고 캔 양의 1/8 ${Math.round(R.drillOn/8)}`);
+ok(R.nulls===0&&Math.abs(R.rent-R.online)<=R.online*.001+1&&R.n<=R.drillOn/8*1.01+2,`3분마다 껐다 켜기(60번): 월세는 (v36) 비운 시간 그대로 ${Math.round(R.rent)} = 켜 둔 월세 ${Math.round(R.online)}, 광석 ${R.n} ≤ 켜 두고 캔 양의 1/8 ${Math.round(R.drillOn/8)}`);
 ok(Math.abs(R.rent-R.oneRent)<=R.oneRent*.01+1&&Math.abs(R.n-R.oneN)<=R.oneN*.02+60,`3분씩 60번 = 한 번에 3시간 비움과 같음(월세 ${Math.round(R.rent)} / ${Math.round(R.oneRent)}, 광석 ${R.n} / ${R.oneN})`);
 // 2) 실제로 저장 → 3분 뒤 다시 켜기를 여러 번: 시장 시계 · 광고 횟수 · 황금 광맥 타이머 · 보상 한 번만
 await mid();await p.evaluate(()=>{adsDay().gift=3;adsDay().boost=7;S.veinT=333;S.rentAcc=0;save()});
@@ -34,6 +34,6 @@ let tot=0,clk=[],wels=[];for(let k=0;k<5;k++){
 }
 ok(clk.every(d=>d>=178&&d<200),`다시 켤 때 시장 시계는 비운 만큼만 흐름(${clk.join(', ')}초 — 처음 시작 때의 6분 예열은 없음)`);
 ok(wels.every(x=>x),'다시 켤 때마다 자리 비움 보상 창은 한 번씩');
-const exp=await p.evaluate(()=>rentPerSec()*offEquiv(181));
+const exp=await p.evaluate(()=>rentPerSec()*181);   // v36: 월세는 비운 시간 그대로
 ok(tot>=exp*5*.9&&tot<=exp*5*1.1+await p.evaluate(()=>rentPerSec()*15),`5번 껐다 켠 월세 ${Math.round(tot)} ≈ 3분 비움 5번치 ${Math.round(exp*5)} (켜 두었으면 ${await p.evaluate(()=>Math.round(rentPerSec()*181*5))})`);
 ok(errs.length===0,'오류 없음 '+errs.join(' | '));await b.close()})();

@@ -89,20 +89,23 @@ $('layers').addEventListener('click',e=>{const g2_=e.target.closest('[data-go]')
 // 창고 나눠 보기: 원석 · 광재(제련으로 만들지 않는 것 — 원석과 광재 같은 부산물) / 제련품. 어떤 품목도 둘 중 하나에 들어감
 let INVF='raw';const isRef=id=>!!ITEMS[id].cr;
 const invGroup=g=>ORDER.filter(id=>cnt(id)>0&&(g==='ref')===isRef(id));
+// v36 잠금: 잠근 광물은 [원석 · 제련품 전체 판매]와 셈의 자동 판매(알뜰 정리)에서 빠진다. 하나씩 [판매]는 그대로 됨
+const isLocked=id=>!!(S.lock&&S.lock[id]),sellGroup=g=>invGroup(g).filter(id=>!isLocked(id));
+const LOCK_SVG=on=>`<svg viewBox="0 0 10 12" width="14" height="17" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="${on?'M2 5V3h1V2h1V1h2v1h1v1h1v2h-1V3H7V2H3v1H3v2z':'M6 5V3h1V2h1V1h2v1h-1v1H8v2z'}"/><path fill="currentColor" d="M1 5h8v7H1z"/><path fill="#1a0f08" d="M4 7h2v3H4z"/></svg>`;
 function renderInv(){const ids=invGroup(INVF);$('invCap').textContent=`${big(used())}/${big(cap())}칸 사용 중`;
   const nr=invGroup('raw').length,nf=invGroup('ref').length;$('invNRaw').textContent=nr||'';$('invNRef').textContent=nf||'';
-  document.querySelectorAll('#invSeg [data-invf]').forEach(b=>b.classList.toggle('on',b.dataset.invf===INVF));$('sellRaw').disabled=!nr;$('sellRef').disabled=!nf;
-  patchList($('inv'),ids,ids.map(id=>[`×${big(cnt(id))}`,`${pf(bid(id))}G`]),(id,P)=>`<div class="irow"><button class="nmb" data-mk="${id}" type="button">${ico(id,'sm')}<span>${ITEMS[id].n}</span></button><span class="dim">${P[0]}</span><span>${P[1]}</span><span class="acts"><button class="px-btn sm" data-sellq="${id}" type="button">판매</button></span></div>`,INVF==='ref'?'<p class="dim">제련품이 없어요.</p>':'<p class="dim">원석이 없어요.</p>',[1,2])}
+  document.querySelectorAll('#invSeg [data-invf]').forEach(b=>b.classList.toggle('on',b.dataset.invf===INVF));$('sellRaw').disabled=!sellGroup('raw').length;$('sellRef').disabled=!sellGroup('ref').length;
+  patchList($('inv'),ids,ids.map(id=>[`×${big(cnt(id))}`,`${pf(bid(id))}G`]),(id,P)=>`<div class="irow"><button class="nmb" data-mk="${id}" type="button">${ico(id,'sm')}<span>${ITEMS[id].n}</span></button><span class="dim">${P[0]}</span><span>${P[1]}</span><span class="acts"><button class="px-btn sm lk${isLocked(id)?' on':''}" data-lock="${id}" type="button" aria-pressed="${isLocked(id)}" aria-label="전체 판매에서 잠금">${LOCK_SVG(isLocked(id))}</button><button class="px-btn sm" data-sellq="${id}" type="button">판매</button></span></div>`,INVF==='ref'?'<p class="dim">제련품이 없어요.</p>':'<p class="dim">원석이 없어요.</p>',[1,2])}
 function doSell(id,n){const k=n==='all'?cnt(id):+n;const t=sell(id,k);if(t){log(`${ITEMS[id].n} ${k}개 판매 완료: +${big(t)}G`);S.slots=S.slots.map(x=>x&&cnt(x)?x:null)}renderAll()}
-$('inv').addEventListener('click',e=>{const s=e.target.closest('[data-sellq]');if(s){openQty(s.dataset.sellq);return}const m=e.target.closest('[data-mk]');if(m){S.mkSub='ore';setTab('market')}});
+$('inv').addEventListener('click',e=>{const lk=e.target.closest('[data-lock]');if(lk){const id=lk.dataset.lock;S.lock=S.lock||{};if(S.lock[id])delete S.lock[id];else S.lock[id]=1;const on=isLocked(id);lk.classList.toggle('on',on);lk.setAttribute('aria-pressed',on);lk.innerHTML=LOCK_SVG(on);sfx('click');toast(on?`${ITEMS[id].n}: 전체 판매에서 빼 둘게요.`:`${ITEMS[id].n}: 잠금을 풀었어요.`);save();renderInv();return}const s=e.target.closest('[data-sellq]');if(s){openQty(s.dataset.sellq);return}const m=e.target.closest('[data-mk]');if(m){S.mkSub='ore';setTab('market')}});
 $('invSeg').addEventListener('click',e=>{const b=e.target.closest('[data-invf]');if(!b)return;INVF=b.dataset.invf;sfx('click');renderInv()});
 // 전체 판매: 먼저 대상 · 예상 금액을 보여 주고, [판매하기]를 눌러야 판다(취소하면 아무것도 안 바뀜). 값은 장터 파는 값(bid: 판매 보너스 포함) 그대로
 let SELLG=null;
-function askSellAll(g){const ids=invGroup(g);if(!ids.length)return;const tot=ids.reduce((s,id)=>s+bid(id)*cnt(id),0),n=ids.reduce((s,id)=>s+cnt(id),0);SELLG=g;
-  story([{k:'창고',t:g==='ref'?'제련품 전체 판매':'원석 전체 판매',b:'아래 광석을 모두 판매할까요? 취소하면 아무것도 바뀌지 않아요.',btn:'취소',
+function askSellAll(g){const ids=sellGroup(g),nl=invGroup(g).length-ids.length;if(!ids.length){if(nl)toast('잠근 광물만 남아 있어요. 잠금을 풀면 팔 수 있어요.');return}const tot=ids.reduce((s,id)=>s+bid(id)*cnt(id),0),n=ids.reduce((s,id)=>s+cnt(id),0);SELLG=g;
+  story([{k:'창고',t:g==='ref'?'제련품 전체 판매':'원석 전체 판매',b:'아래 광석을 모두 판매할까요? 취소하면 아무것도 바뀌지 않아요.'+(nl?`\n잠근 광물 ${nl}가지는 빼고 팔아요.`:''),btn:'취소',
     extra:`<div class="rcard sell-list">${ids.map(id=>`<span>${ico(id,'sm')} ${ITEMS[id].n}</span><span>×${big(cnt(id))}</span>`).join('')}<span><b>예상 판매 금액</b></span><span class="gold-t">+${big(tot)}G</span></div>
       <div class="row-btns" style="justify-content:center;margin:6px 0 2px"><button class="px-btn lamp" id="sellGo" type="button">판매하기</button></div>`,after:()=>{SELLG=null}}])}
-function sellAll(g){const ids=invGroup(g);let t=0,n=0;ids.forEach(id=>{n+=cnt(id);t+=sell(id,cnt(id))});if(t)log(`${g==='ref'?'제련품':'원석'} 모두 판매했어요: +${big(t)}G`,true);S.slots=S.slots.map(x=>x&&cnt(x)?x:null);renderAll();return t}
+function sellAll(g){const ids=sellGroup(g);let t=0,n=0;ids.forEach(id=>{n+=cnt(id);t+=sell(id,cnt(id))});if(t)log(`${g==='ref'?'제련품':'원석'} 모두 판매했어요: +${big(t)}G`,true);S.slots=S.slots.map(x=>x&&cnt(x)?x:null);renderAll();return t}
 $('sellRaw').onclick=()=>askSellAll('raw');$('sellRef').onclick=()=>askSellAll('ref');
 $('storyX').addEventListener('click',e=>{if(!e.target.closest('#sellGo')||!SELLG)return;const g=SELLG;SELLG=null;sellAll(g);sfx('coin');nextStory()});
 function renderLog(){const el=$('log');if(el)setHTML(el,S.log.slice(0,40).map(l=>`<div>${l}</div>`).join(''))}
@@ -128,7 +131,8 @@ function renderMarket(){if(S.tab!=='market')return;const luka=tenantIn('루카')
     // 소문 게시판
     let h=S.rum.map(r=>{const left=r.dur-r.t,f=r.t/r.dur;
       return`<div class="rum"><div class="rh"><b>${r.src}</b> <span class="dim">· ${srcRecTxt(r.src)}</span></div><p>"${rumorSay(r)}"</p>
-        <div class="rtags">${r.echo.length?`<span class="tg">같은 소문을 낸 사람: ${r.echo.join(', ')}</span>`:''}${r.clue?`<span class="tg good">B${r.L+1} 단서 ${r.clue}개</span>`:''}${r.hint!=null?`<span class="tg ${r.hint?'good':'bad'}">정보 제공자: ${r.hint?'믿을 만한 정보예요':'신뢰하기 어려워요'}</span>`:''}<span class="tg">B${r.L+1} 출입권 ${pctHtml(passPrice(r.L)/passBase(r.L))}</span></div>
+        ${(p=>`<div class="rtrust"><span class="dim small">신뢰도</span><i class="tbar"><i class="${p>=.6?'hi':p<.4?'lo':''}" style="width:${Math.round(p*100)}%"></i></i><b class="${p>=.6?'good':p<.4?'bad':''}">${Math.round(p*100)}%</b> <span class="small">${trustLabel(p)}</span></div>`)(rumorTrust(r))}
+        <div class="rtags"><span class="tg ${r.good?'good':'bad'}">${r.good?'사실이면 출입권이 올라요':'사실이면 출입권이 내려요'}</span>${r.echo.length?`<span class="tg">같은 소문을 낸 사람: ${r.echo.join(', ')}</span>`:''}${r.clue?`<span class="tg good">B${r.L+1} 단서 ${r.clue}개</span>`:''}${r.hint!=null?`<span class="tg ${r.hint?'good':'bad'}">정보 제공자: ${r.hint?'믿을 만한 정보예요':'신뢰하기 어려워요'}</span>`:''}<span class="tg">B${r.L+1} 출입권 ${pctHtml(passPrice(r.L)/passBase(r.L))}</span></div>
         <div class="bar"><i style="width:${f*100}%"></i></div><div class="dim small">조사단 발표까지 약 ${mm(left)} 남았어요</div></div>`}).join('');
     // 지난 발표는 가장 최근 것 하나만 한 줄로(여러 장이 쌓이면 게시판이 어수선해서)
     h+=S.rumDone.slice(0,1).map(d=>`<div class="rum done slim"><span class="dim small">지난 발표</span> <b>${d.src}</b> <span class="${d.truth?'good':'bad'}">${d.truth?'사실로 확인됐어요':'사실이 아닌 것으로 밝혀졌어요'}</span> <span class="small">B${d.L+1} 출입권 <span class="${d.ch>=0?'good':'bad'}">${d.ch>=0?'+':''}${Math.round(d.ch*100)}%</span></span></div>`).join('');
@@ -137,7 +141,7 @@ function renderMarket(){if(S.tab!=='market')return;const luka=tenantIn('루카')
     // 출입권 목록
     const L=[...Array(S.unlocked).keys()],mx=passMax(),pv=passValue();$('passInfo').textContent=pv?`보유 출입권 가치 ${big(pv)}G`:`지층마다 최대 ${mx}장`;
     patchList($('passes'),L,L.map(i=>{const v=passPrice(i),n=passHeld(i),q=n?passQuote(i,n):null,ret=q?q.gain/q.cost:0,ch=v/passBase(i);
-      return[`${pf(v)}G ${pctHtml(ch)}`,n?`${n}/${mx}장 · 수익률 <span class="${ret>=0?'good':'bad'}">${retPct(ret)}</span>${q.lock>0?`<span class="dim small">  · 구매 후 ${Math.ceil(q.lock)}초간 수익 최대 +1%</span>`:''}`:`0/${mx}장`,
+      return[`${pf(v)}G ${pctHtml(ch)}`,n?`${n}/${mx}장 · 수익률 <span class="${ret>=0?'good':'bad'}">${retPct(ret)}</span>`:`0/${mx}장`,
         `출입권 1장당 시간마다 약 ${pf(passDiv(i)*3600)}G어치 광석을 받아요`,`<button class="px-btn sm" data-pb="${i}" data-n="1" type="button" ${S.gold<v||n>=mx?'disabled':''}>1장</button><button class="px-btn sm" data-pb="${i}" data-n="max" type="button" ${S.gold<v||n>=mx?'disabled':''}>최대</button><button class="px-btn sm" data-ps="${i}" type="button" ${n?'':'disabled'}>판매</button>`]}),
       (i,P)=>`<div class="prow"><span class="pn"><b>B${i+1}</b> ${LAYERS[i].n}</span><span class="pv">${P[0]}</span><span class="ph">${P[1]}</span><span class="pd dim">${P[2]}</span><span class="pbtn">${P[3]}</span></div>`,'',[1,2,3,4])}
   else{const ids=ORDER.filter(id=>S.seen.includes(id));
@@ -197,7 +201,7 @@ function renderAdBtns(){const now=gtime(),gl=giftLeft(),gb=$('giftBtn');if(gb.di
   const bb=$('boostBtn'),bl=boostLeft(),on=boostOn();{const d=on||bl<=0;if(bb.disabled!==d)bb.disabled=d}bb.classList.toggle('live',on);bb.classList.toggle('ready',!on&&bl>0);setTxt($('boostTag'),on?mmss(S.ads.boostUntil-now):bl>0?`${bl}/${BOOST_MAX}`:'내일')}
 /*DEV{*/let AD_CB=null,AD_T=null;/*}DEV*/
 /* v30: 앱(안드로이드) 연동 자리 — 앱이 window.starfallNative 를 넣어 주면 진짜 광고 · 결제 · 복원 · 리뷰를 쓰고, 없으면(HTML 미리보기) 예전 모의 화면 그대로.
-   showRewarded(이름) → Promise<true면 끝까지 봄>, purchase('no_ads') → Promise<true면 결제 확인됨>, restore() → Promise<true면 이미 산 것 있음>, requestReview() → Promise
+   showRewarded(이름) → Promise<true면 끝까지 봄>, purchase('no_ads') → Promise<true면 결제 확인됨>, restore() → Promise<true면 이미 산 것 있음>, requestReview() → Promise, exitApp() → 앱 완전히 종료(v36, 있으면 [종료하기]가 가장 먼저 씀)
    보상은 true를 받았을 때 한 번만(진행 중엔 다시 못 누름 · 취소 · 실패 · 오프라인이면 보상 없음) */
 const NATIVE=()=>(window.starfallNative&&typeof window.starfallNative==='object')?window.starfallNative:null;
 let AD_BUSY=false,BUY_BUSY=false;

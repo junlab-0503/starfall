@@ -16,9 +16,9 @@ if(L==='ko'){
   // 자동 제련소 없음
   ok(await p.evaluate(()=>!$('rqPanel')&&!$('smeltQ')&&typeof rqRun==='undefined'&&!('rq' in fresh())&&!UPS.qslot&&!UPS.qspeed),'자동 제련소 · 맡기기 · 자동 제련 강화 없음');
   ok(await p.evaluate(()=>SHOPS.find(s=>s.who==='미르').ups.join()==='furn,great,vheat'&&!UPS.cata&&!UPS.salv),'미르의 용광로: 풀무 · 별빛 불씨 · 별빛 여운');
-  // 별빛 여운: 황금 광맥이 단계마다 2초 더 머묾(30초 → 10단계 50초)
-  const vh=await p.evaluate(()=>{const o=[];for(const l of [0,1,10]){S.up.vheat=l;startVein();o.push(S.vein.left);endVein()}S.up={};return o});
-  ok(vh.join()==='30,32,50',`별빛 여운: 황금 광맥 ${vh.join('초 → ')}초`);
+  // v36 별빛 여운: 황금 광맥 시간은 30초 그대로, 골드가 단계마다 +7%(10단계 +70%)
+  const vh=await p.evaluate(()=>{const o=[];for(const l of [0,1,10]){S.up.vheat=l;startVein();o.push(S.vein.left+'초×'+veinMul().toFixed(2));endVein()}S.up={};return o});
+  ok(vh.join()==='30초×1.00,30초×1.07,30초×1.70',`별빛 여운(v36): 황금 광맥 ${vh.join(' → ')}`);
   ok(await p.evaluate(()=>{const i=RECIPES.findIndex(r=>r.a!==r.b);const r=RECIPES[i];S.inv={};S.inv[r.a]=5;S.inv[r.b]=5;S.slots=[r.a,r.b];const R=Math.random;Math.random=()=>.5;smeltOnce();Math.random=R;return cnt(r.a)===4&&cnt(r.b)===4}),'제련은 예전과 같음(재료 1개씩)');
   // 옛 저장: 자동 제련 칸 2단계 · 센 불꽃 3단계 → 그만큼 골드를 돌려줌, 맡겨 둔 목록은 사라짐
   const rf=await p.evaluate(()=>{const d=JSON.parse(JSON.stringify(S));d.up={qslot:2,qspeed:3,great:1};d.rq=[{r:0,n:5,t:0,loop:false}];d.gold=1000;const c=BAL.ups;

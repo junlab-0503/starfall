@@ -14,8 +14,8 @@ const J=(w,p)=>w+(p==='이가'?(jong(w)?'이':'가'):p==='을를'?(jong(w)?'을'
 const DAY=240; // 게임 속 하루 = 4분
 const SAVE_KEY='starfall-v1';
 function fresh(){return{v:SAVE_VER,gold:0,inv:{},seen:[],unlocked:1,layer:0,hp:LAYERS[0].hp,next:null,digs:{},pick:1,auto:0,autoOn:true,furnace:0,intel:0,wh:0,
-  found:[],slots:[null,null],box:{},log:[],floors:0,rentAcc:0,ended:false,journal:[],up:{},shop:0,ofN:0,ofG:0,prologue:false,
-  clock:0,day:0,playT:0,whHint:0,mr:0,lowFx:false,vib:true,ntq:[],ntDone:[],nts:0,fgSub:'furn',craft:{a:null,rec:{},met:0,sel:'silver'},pass:{},pm:{},pdv:{},rum:[],rumDone:[],srcRec:{},rumT:300,rumN:0,review:null,vein:null,veinT:600,legacy:0,tutBrk:0,dev:0,mkSub:'pass',
+  found:[],slots:[null,null],box:{},lock:{},log:[],floors:0,rentAcc:0,ended:false,journal:[],up:{},shop:0,ofN:0,ofG:0,prologue:false,
+  clock:0,day:0,playT:0,whHint:0,mr:0,lowFx:false,vib:true,ntq:[],ntDone:[],nts:0,fgSub:'furn',craft:{a:null,rec:{},met:0,sel:'silver',mv:36},pass:{},pm:{},pdv:{},rum:[],rumDone:[],srcRec:{},rumT:300,rumN:0,review:null,vein:null,veinT:600,legacy:0,tutBrk:0,dev:0,mkSub:'pass',
   ads:{boostUntil:0,day:0,gift:0,boost:0},noAds:false,sound:{sfx:.6,bgm:.3},tut:0,tutDone:false,mined:0,crafts:0,earned:0,bestSale:0,t0:gtime(),lastSeen:gtime(),maxClock:gtime(),tab:'mine',sub:'store'}}
 /* 시계 조작 방지
    게임 시간 = 기기 시계 + 보정값(CLK.off).
@@ -44,10 +44,10 @@ function cleanSave(d){const f=fresh(),S2={};
   if(S2.vein&&!(num(S2.vein.left)&&num(S2.vein.pot)&&num(S2.vein.got)))S2.vein=null;
   const items=o=>{const r={};for(const id in o||{})if(ITEMS[id]&&num(o[id])&&o[id]>0)r[id]=Math.floor(o[id]);return r};
   S2.inv=items(S2.inv);S2.box=items(S2.box);
-  S2.seen=[...new Set((S2.seen||[]).filter(id=>ITEMS[id]))];S2.found=[...new Set((S2.found||[]).filter(i=>RECIPES[i]))];S2.journal=[...new Set((S2.journal||[]).filter(i=>LAYERS[i]))];
+  S2.seen=[...new Set((S2.seen||[]).filter(id=>ITEMS[id]))];{const L={};for(const id in (S2.lock&&typeof S2.lock==='object'?S2.lock:{}))if(ITEMS[id]&&S2.lock[id])L[id]=1;S2.lock=L}   // v36 일괄 판매 잠금S2.found=[...new Set((S2.found||[]).filter(i=>RECIPES[i]))];S2.journal=[...new Set((S2.journal||[]).filter(i=>LAYERS[i]))];
   S2.slots=[0,1].map(i=>{const id=(S2.slots||[])[i];return ITEMS[id]?id:null});
   const a=S2.ads||{};S2.ads={boostUntil:num(a.boostUntil)?a.boostUntil:0,day:num(a.day)?a.day:0,gift:num(a.gift)?a.gift:0,boost:num(a.boost)?a.boost:0};
-  const pass={};for(const i in S2.pass||{}){const h=S2.pass[i];if(LAYERS[i]&&h&&num(h.n)&&h.n>0&&num(h.c)){pass[i]={n:h.n|0,c:h.c};if(num(h.bt))pass[i].bt=h.bt;if(num(h.bm))pass[i].bm=h.bm}}S2.pass=pass;
+  const pass={};for(const i in S2.pass||{}){const h=S2.pass[i];if(LAYERS[i]&&h&&num(h.n)&&h.n>0&&num(h.c)){pass[i]={n:h.n|0,c:h.c};}}S2.pass=pass;
   const pm={};for(const i in S2.pm||{}){const P=S2.pm[i];if(LAYERS[i]&&P&&num(P.m))pm[i]={m:clamp(P.m,.15,8),a:num(P.a)?clamp(P.a,.15,8):1,imp:num(P.imp)?P.imp:0}}S2.pm=pm;
   S2.rum=(Array.isArray(S2.rum)?S2.rum:[]).filter(r=>r&&LAYERS[r.L]&&SOURCES[r.src]&&num(r.t)&&num(r.dur));S2.rumDone=(Array.isArray(S2.rumDone)?S2.rumDone:[]).slice(0,4);
   // v30: 리뷰 부탁 상태 · 소문 번호(예전엔 저장 정리 때 빠져서 리뷰 창이 다시 뜨고, 소문 번호가 1부터 다시 매겨져 진행 중인 소문과 겹칠 수 있었음)
@@ -62,8 +62,8 @@ function cleanSave(d){const f=fresh(),S2={};
   S2.log=(S2.log||[]).slice(0,60);S2.lowFx=S2.lowFx===true;S2.vib=S2.vib!==false;
   {const W=['셈','핀','루카','미르','린'],ok=a=>[...new Set((Array.isArray(a)?a:[]).filter(w=>W.includes(w)))];S2.ntDone=ok(S2.ntDone);S2.ntq=ok(S2.ntq).filter(w=>!S2.ntDone.includes(w));if(!S2.ntq.length)S2.nts=0}   // 주민 안내 줄 · 본 사람
   // 세공(v25): 지금 다듬는 세공품 하나(a) · 종류별 기록(rec) · 린을 만났는지(met). 이상한 값은 버리고 안전한 기본값으로
-  {const c=d.craft&&typeof d.craft==='object'?d.craft:{},K=['silver','gold','plat','star'],o={a:null,rec:{},met:c.met?1:0,sel:K.includes(c.sel)?c.sel:'silver'};
-   const a=c.a;if(a&&K.includes(a.k)&&num(a.n)&&a.n>=1&&num(a.base)&&a.base>=0&&num(a.lv)&&a.lv>=0&&a.lv<=10)o.a={k:a.k,n:Math.floor(a.n),base:a.base,lv:Math.floor(a.lv),t:num(a.t)?a.t:0};
+  {const c=d.craft&&typeof d.craft==='object'?d.craft:{},K=['silver','gold','plat','star'],o={a:null,rec:{},met:c.met?1:0,sel:K.includes(c.sel)?c.sel:'silver',mv:36};
+   const a=c.a;if(a&&K.includes(a.k)&&num(a.n)&&a.n>=1&&num(a.base)&&a.base>=0&&num(a.lv)&&a.lv>=0&&a.lv<=10){const lv=Math.floor(a.lv);o.a={k:a.k,n:Math.floor(a.n),base:c.mv===36?a.base:a.base*CRAFT_M_V35[lv]/CRAFT_M[lv],lv,t:num(a.t)?a.t:0}}   // v36: 배율이 바뀌기 전 세공품은 지금 판매가가 그대로가 되게
    for(const k of K){const r=(c.rec||{})[k]||{},n=v=>num(v)&&v>=0?Math.floor(v):0;o.rec[k]={made:n(r.made),succ:n(r.succ),fail:n(r.fail),best:Math.min(10,n(r.best)),bestSale:num(r.bestSale)&&r.bestSale>=0?r.bestSale:0,ten:!!r.ten}}
    S2.craft=o}
   return S2}

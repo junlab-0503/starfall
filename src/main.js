@@ -47,7 +47,7 @@ function frame(now){const dt=Math.min(.1,(now-(lastT||now))/1000);lastT=now;if(!
   update(dt);if(S.tab==='mine'&&IW&&now-lastDraw>=10&&$('titleScr').hidden&&$('entry').hidden){lastDraw=now;draw(now/1000)}   // 120Hz 화면에서도 그리기는 초당 60번까지, 시작 화면 · 입구 장면이 덮고 있는 동안엔 안 그림(렉 줄이기)
   if((hudAcc+=dt)>.2){hudAcc=0;if(S.tab==='mine')renderMineHud();renderHeader();tutTick()}
   if(invDirty&&now-invDirtyT>400){invDirty=false;invDirtyT=now;if(S.tab==='forge')renderForge();if(!$('sheet').hidden&&S.sub==='store')renderInv()}
-  secAcc+=dt;while(secAcc>=1){secAcc-=1;tickMarket(1,false);veinTick();mrTick();whHintCheck();S.rentAcc=Math.min(S.rentAcc+rentPerSec(),rentPerSec()*rentCapH(ul('safe'))*3600);
+  secAcc+=dt;while(secAcc>=1){secAcc-=1;tickMarket(1,false);veinTick();mrTick();whHintCheck();S.rentAcc+=rentPerSec();
     if(S.tab==='market'||S.tab==='tower'||S.tab==='equip'||S.tab==='forge'||(!$('sheet').hidden&&S.sub!=='set'))renderTab();if(++saveAcc%10===0)save()}
   requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
@@ -57,14 +57,21 @@ document.addEventListener('visibilitychange',()=>{clockRebase();if(document.hidd
    · 뒤로가기: 열린 창(수량 · 광고 · 상점 · 아래 창)이 있으면 그것부터 닫고, 없으면 종료 확인 창 → [종료하기]는 저장 후 앱을 완전히 끈다(백그라운드에 남지 않게)
    · 앱이 뒤로 가면(홈 버튼 · 전화 화면) 무음 + 저장, 돌아오면 소리 · 자리 비운 보상
    플러그인이 없는 앱(WebView)이나 홈 화면에 설치한 웹앱에서는 뒤로가기를 기록 한 칸으로 붙잡아 같은 창을 띄운다(일반 브라우저 탭은 건드리지 않음) */
-const CAPP=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App;
+// v36: 앱 플러그인은 쓸 때마다 찾음(Capacitor.Plugins 에 없으면 registerPlugin 으로). 한 파일 HTML이라 npm 패키지를 묶지 않으므로
+const capApp=()=>{const C=window.Capacitor;if(!C)return null;try{if(C.Plugins&&C.Plugins.App)return C.Plugins.App;if(C.isPluginAvailable&&C.isPluginAvailable('App')&&C.registerPlugin)return C.registerPlugin('App')}catch(e){}return null};
+const CAPP=capApp();
 function exitAsk(){if(!$('exitModal').hidden){$('exitModal').hidden=true;return}
   const open=['qtyModal','adModal','shopModal'].find(id=>{const m=$(id);return m&&!m.hidden});if(open){$(open).querySelector('#qtyCancel,#adCancel,#shopCancel').click();return}
   if(!$('sheet').hidden){closeSheet();return}
   $('exitModal').hidden=false}
+// v36: 예전엔 exitApp()이 '실패한 약속'을 돌려줘도(플러그인 미구현 등) 성공으로 보고 멈춰서, 소리만 꺼지고 앱은 남았음
+//  → 앱 연결(starfallNative.exitApp) → Capacitor App.exitApp → Cordova 순서로 결과까지 확인하고, 다 안 되면 소리를 되살리고 안내
 function exitNow(){save();audioHold('exit',true);$('exitModal').hidden=true;
-  try{if(CAPP&&CAPP.exitApp){CAPP.exitApp();return}if(navigator.app&&navigator.app.exitApp){navigator.app.exitApp();return}}catch(e){}
-  window.close();setTimeout(()=>{audioHold('exit',false);toast('브라우저에서는 이 탭을 닫으면 게임이 종료돼요.')},400)}
+  const ways=[()=>{const N=NATIVE();return N&&typeof N.exitApp==='function'?N.exitApp():undefined},()=>{const A=capApp();return A&&typeof A.exitApp==='function'?A.exitApp():undefined}];
+  (async()=>{for(const w of ways){try{const r=w();if(r===undefined)continue;await r;return}catch(e){}}
+    try{if(navigator.app&&navigator.app.exitApp)navigator.app.exitApp()}catch(e){}
+    try{window.close()}catch(e){}
+    setTimeout(()=>{if(document.hidden)return;audioHold('exit',false);toast(window.Capacitor?'앱을 닫지 못했어요. 홈 버튼이나 최근 앱 목록에서 닫아 주세요.':'브라우저에서는 이 탭을 닫으면 게임이 종료돼요.')},500)})()}
 $('exitNo').onclick=()=>{$('exitModal').hidden=true};$('exitYes').onclick=exitNow;
 window.starfallBack=()=>{exitAsk();return true};   // 앱 쪽에서 뒤로가기를 직접 넘겨줄 때
 if(CAPP&&CAPP.addListener){try{CAPP.addListener('backButton',exitAsk);CAPP.addListener('pause',()=>{audioHold('app',true);clockRebase();save()});CAPP.addListener('resume',()=>{audioHold('app',false);resume()})}catch(e){}}
