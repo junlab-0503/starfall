@@ -15,7 +15,7 @@ const pickPower1=await p.evaluate(()=>pickPower(1));
 const bal=await p.evaluate(()=>({d1:drillPow(1,1),d2:drillPow(2,1),d20:drillPow(20,1),d21:drillPow(21,1),dp:drillPow(20,30)-drillPow(20,1),g:BAL.drill[1],c:BAL.auto[1],of0:ofMul(0),of5:ofMul(5),of10:ofMul(10),of20:ofMul(20),c5:upCostOf('crit',5),hp4:BAL.hp[3]}));
 ok(Math.abs(bal.d1-pickPower1*1.05)<1e-6&&Math.abs(bal.d21/bal.d20-1.3)<.01&&bal.dp<200,`(v32) 드릴 파워: 1단계 ${bal.d1.toFixed(2)}(예전 그대로) · 20단계 ${Math.round(bal.d20)} → 21단계 ${Math.round(bal.d21)}(드릴 몫 +30%) · 곡괭이 1 → 30으로 바꿔도 +${Math.round(bal.dp)}뿐(곡괭이와 거의 따로) · 값 ×${bal.c}/단계`);
 ok(bal.of0===.5&&Math.abs(bal.of5-.75)<1e-9&&bal.of10===1&&bal.of20===1,`넘친 광석 판매: 50% → 75% → 최대 100%(직접 파는 값과 같음, 예전 175%)`);
-ok(bal.c5===Math.round(494*Math.pow(1.7,5))&&bal.hp4===200,`힘껏 내려치기 5단계 ${bal.c5}G(예전 ${Math.round(494*Math.pow(2.1,5))}G) · B4 바위 강도 200(예전 351)`);
+ok(bal.c5===Math.round(494*Math.pow(1.7,5))&&Math.abs(bal.hp4-156)<0.01,`힘껏 내려치기 5단계 ${bal.c5}G(예전 ${Math.round(494*Math.pow(2.1,5))}G) · B4 바위 강도 ${bal.hp4}(v30 200 × v37 채굴 빠르게 0.78, 예전 351)`);
 const ofs=await p.evaluate(()=>{S.up.refiner=10;const g0=S.gold;const g=sellOverflow('copper',100);return{g,bid:bid('copper')*100}});
 ok(Math.abs(ofs.g-ofs.bid)<1e-6,`자동 판매 장치 10단계: 넘친 구리 광석 100개 ${Math.round(ofs.g)}G = 직접 팔 때 ${Math.round(ofs.bid)}G`);
 
